@@ -980,31 +980,41 @@ function Bubble({
             : null;
 
   return (
-    <div className="tech-card w-fit max-w-[93%] rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed animate-in fade-in slide-in-from-left-2">
-      {tag && <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-cyan">{tag}</p>}
-      <RichText text={m.text} />
+    <div className="flex items-start gap-2 animate-in fade-in slide-in-from-left-2 duration-300">
+      <div className="mt-0.5 shrink-0">
+        <Assistant size={28} live={false} />
+      </div>
+      <div className="holo-card w-fit max-w-[87%] rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed">
+        {tag && <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-cyan">{tag}</p>}
+        <RichText text={m.text} />
 
-      {m.summary && (
-        <div className="mt-3 space-y-2.5 rounded-xl border border-border bg-muted/80 p-3.5 text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-bold text-foreground">{m.summary.topic}</span>
-            <span className="rounded-full bg-primary/20 px-2.5 py-0.5 font-semibold text-cyan">
-              {m.summary.score}% · {m.summary.mastery_label}
-            </span>
-          </div>
-          <p className="text-muted-foreground">
-            <b className="text-foreground">Core concept:</b> {m.summary.concept}
-          </p>
-          {m.summary.points.length > 0 && (
-            <div>
-              <b className="text-foreground">Key takeaways:</b>
-              <ul className="ml-4 mt-1 list-disc space-y-0.5 text-muted-foreground">
-                {m.summary.points.map((pt) => (
-                  <li key={pt}>{pt}</li>
-                ))}
-              </ul>
+        {m.summary && (
+          <div className="animate-pop-in mt-3 space-y-2.5 rounded-2xl border border-sky/40 bg-[#040c20]/90 p-3.5 text-xs shadow-[0_0_24px_rgba(34,211,238,0.18)]">
+            <div className="flex flex-col items-center gap-1 pb-2 text-center">
+              <span className="animate-float-slow grid size-11 place-items-center rounded-2xl border border-amber-300/45 bg-amber-400/15 text-xl shadow-[0_0_18px_rgba(251,191,36,0.3)]">
+                🏆
+              </span>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Achievement Unlocked!</p>
             </div>
-          )}
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-foreground">{m.summary.topic}</span>
+              <span className="rounded-full bg-primary/20 px-2.5 py-0.5 font-semibold text-cyan">
+                {m.summary.score}% · {m.summary.mastery_label}
+              </span>
+            </div>
+            <p className="text-muted-foreground">
+              <b className="text-foreground">Core concept:</b> {m.summary.concept}
+            </p>
+            {m.summary.points.length > 0 && (
+              <div>
+                <b className="text-foreground">Key takeaways:</b>
+                <ul className="ml-4 mt-1 list-disc space-y-0.5 text-muted-foreground">
+                  {m.summary.points.map((pt) => (
+                    <li key={pt}>{pt}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           {m.summary.understood.length > 0 && (
             <div>
               <b className="text-foreground">What you mastered:</b>
@@ -1051,6 +1061,7 @@ function Bubble({
           {isCopied ? <Check className="size-3.5 text-sky" /> : <Copy className="size-3.5" />}
           {isCopied ? "Copied" : "Copy"}
         </button>
+        </div>
       </div>
     </div>
   );

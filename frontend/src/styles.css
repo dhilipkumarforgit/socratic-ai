@@ -286,9 +286,181 @@
     0 10px 28px -14px color-mix(in oklab, var(--primary) 65%, transparent);
 }
 
+/* ---- v2.3 Sci-Fi Hologram Animation System ---- */
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes orbit-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orbit-spin-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes holo-pulse {
+  0%, 100% { opacity: 0.72; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes core-breathe {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px color-mix(in oklab, var(--sky) 65%, transparent),
+      0 0 18px color-mix(in oklab, var(--sky) 45%, transparent),
+      0 8px 24px -8px color-mix(in oklab, var(--primary) 90%, transparent);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px color-mix(in oklab, var(--sky) 95%, transparent),
+      0 0 32px color-mix(in oklab, var(--sky) 75%, transparent),
+      0 10px 30px -6px color-mix(in oklab, var(--primary) 100%, transparent);
+  }
+}
+
+@keyframes particle-drift {
+  0% { transform: translateY(0px) scale(0.7); opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { transform: translateY(-90px) scale(1.1); opacity: 0; }
+}
+
+@keyframes scan-sweep {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(260%) skewX(-18deg); }
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.86); opacity: 0; }
+  70% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes ring-draw {
+  from { stroke-dashoffset: var(--ring-circ, 251); }
+  to { stroke-dashoffset: var(--ring-offset, 0); }
+}
+
+@utility animate-float-slow {
+  animation: float-slow 3.6s ease-in-out infinite;
+}
+
+@utility animate-orbit {
+  animation: orbit-spin 9s linear infinite;
+}
+
+@utility animate-orbit-rev {
+  animation: orbit-spin-rev 14s linear infinite;
+}
+
+@utility animate-holo-pulse {
+  animation: holo-pulse 2.8s ease-in-out infinite;
+}
+
+@utility animate-core-breathe {
+  animation: core-breathe 2.6s ease-in-out infinite;
+}
+
+@utility animate-pop-in {
+  animation: pop-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility animate-ring-draw {
+  animation: ring-draw 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@utility sci-fi-bg {
+  background-color: #030816;
+  background-image:
+    radial-gradient(28rem 22rem at 50% 8%, color-mix(in oklab, var(--sky) 20%, transparent), transparent 72%),
+    radial-gradient(22rem 18rem at 50% 95%, color-mix(in oklab, var(--primary) 26%, transparent), transparent 75%),
+    linear-gradient(color-mix(in oklab, var(--sky) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--sky) 6%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+}
+
+@utility holo-card {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(150deg, color-mix(in oklab, var(--sky) 10%, rgba(10, 22, 48, 0.92)), rgba(5, 13, 30, 0.95) 65%);
+  border: 1px solid color-mix(in oklab, var(--sky) 34%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--sky) 24%, transparent),
+    0 12px 28px -16px color-mix(in oklab, var(--primary) 75%, transparent);
+}
+
+:root:not(.dark) .holo-card {
+  background: linear-gradient(150deg, oklch(0.985 0.014 235), oklch(1 0 0) 65%);
+  border-color: color-mix(in oklab, var(--primary) 22%, transparent);
+}
+
+@utility holo-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.holo-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 36%;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--sky) 14%, transparent), transparent);
+  animation: scan-sweep 6.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@utility neon-avatar-ring {
+  padding: 2px;
+  background: conic-gradient(from 0deg, var(--sky), var(--primary), #6366f1, var(--sky));
+  animation: orbit-spin 8s linear infinite;
+}
+
+@utility holo-platform {
+  background:
+    radial-gradient(ellipse at center, color-mix(in oklab, var(--sky) 65%, transparent) 0%, color-mix(in oklab, var(--primary) 25%, transparent) 42%, transparent 72%);
+  filter: blur(1px);
+  animation: holo-pulse 2.8s ease-in-out infinite;
+}
+
+@utility bottom-nav-shell {
+  background: rgba(5, 12, 28, 0.88);
+  border-top: 1px solid color-mix(in oklab, var(--sky) 30%, transparent);
+  box-shadow: 0 -10px 30px -18px color-mix(in oklab, var(--sky) 55%, transparent);
+  backdrop-filter: blur(18px);
+}
+
+:root:not(.dark) .bottom-nav-shell {
+  background: rgba(255, 255, 255, 0.92);
+  border-top-color: color-mix(in oklab, var(--primary) 20%, transparent);
+}
+
+.particle-dot {
+  position: absolute;
+  border-radius: 9999px;
+  background: var(--sky);
+  box-shadow: 0 0 8px var(--sky);
+  animation: particle-drift var(--dur, 4.5s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pulse-ring,
-  .waveform-bar {
+  .waveform-bar,
+  .animate-float-slow,
+  .animate-orbit,
+  .animate-orbit-rev,
+  .animate-holo-pulse,
+  .animate-core-breathe,
+  .animate-pop-in,
+  .holo-sheen::after,
+  .neon-avatar-ring,
+  .holo-platform,
+  .particle-dot {
     animation: none;
   }
 }

@@ -13,15 +13,15 @@ const ICONS = { learn: GraduationCap, practice: Target, hint: Lightbulb, revisio
 
 function Modes() {
   return (
-    <AppShell back title="Learning Modes">
+    <AppShell back showNav title="Learning Modes">
       <div className="space-y-3">
         {MODES.map((m) => {
           const Icon = ICONS[m.id];
           return (
-            <div key={m.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border border-border bg-card p-4">
-              <span className="grid size-12 place-items-center rounded-xl bg-primary/15 text-cyan"><Icon className="size-6" /></span>
-              <span className="min-w-0"><span className="block font-semibold">{m.label}</span><span className="text-sm text-muted-foreground">{m.desc}</span></span>
-              <Link to="/learn" search={{ mode: m.id }} className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Start</Link>
+            <div key={m.id} className="holo-card grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl p-4">
+              <span className="grid size-12 place-items-center rounded-xl border border-sky/30 bg-sky/10 text-cyan"><Icon className="size-6" /></span>
+              <span className="min-w-0"><span className="block font-semibold">{m.label}</span><span className="text-xs text-muted-foreground">{m.desc}</span></span>
+              <Link to="/learn" search={{ mode: m.id }} className="glow rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground">Start</Link>
             </div>
           );
         })}

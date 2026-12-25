@@ -1,10 +1,11 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
+import { BottomNav } from "@/components/BottomNav";
 import { useAuth } from "@/integrations/auth/supabase-auth";
 import { initUser, useAppState } from "@/lib/store";
 
-// Mobile-first frame: max phone width, sticky header, optional back button.
+// Mobile-first frame: max phone width, sticky header, optional back button & bottom nav.
 // Signed-in screens wait for the student's saved data; signed-out visitors go to /login.
 export function AppShell({
   title,
@@ -13,6 +14,7 @@ export function AppShell({
   children,
   requireLogin = true,
   footer,
+  showNav = false,
 }: {
   title?: string;
   back?: boolean;
@@ -20,6 +22,7 @@ export function AppShell({
   children: ReactNode;
   requireLogin?: boolean;
   footer?: ReactNode;
+  showNav?: boolean;
 }) {
   const navigate = useNavigate();
   const router = useRouter();
@@ -37,7 +40,7 @@ export function AppShell({
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col">
       {(title || back) && (
-        <header className="sticky top-0 z-10 grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-background/85 px-4 py-3 backdrop-blur">
+        <header className="sticky top-0 z-10 grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-sky/20 bg-background/85 px-4 py-3 backdrop-blur-lg">
           {back ? (
             <button
               aria-label="Back"
@@ -65,10 +68,13 @@ export function AppShell({
           <div className="flex items-center gap-1">{right}</div>
         </header>
       )}
-      <main className="flex-1 px-5 py-5 animate-in fade-in slide-in-from-bottom-2 duration-300">
+      <main className={`flex-1 px-4 py-5 animate-in fade-in slide-in-from-bottom-2 duration-300 ${showNav ? "pb-8" : ""}`}>
         {waiting ? (
-          <div role="status" className="flex flex-col items-center gap-3 py-24 text-sm text-muted-foreground">
-            <span className="size-8 animate-spin rounded-full border-2 border-border border-t-sky" />
+          <div role="status" className="flex flex-col items-center gap-4 py-24 text-sm text-muted-foreground">
+            <span className="relative grid size-14 place-items-center">
+              <span className="animate-orbit absolute inset-0 rounded-full border-2 border-sky/20 border-t-sky" />
+              <span className="animate-orbit-rev absolute inset-2 rounded-full border-2 border-primary/20 border-b-cyan" />
+            </span>
             Loading your learning space…
           </div>
         ) : (
@@ -78,7 +84,7 @@ export function AppShell({
           </>
         )}
       </main>
-      {!waiting && footer}
+      {!waiting && (footer ?? (showNav ? <BottomNav /> : null))}
     </div>
   );
 }

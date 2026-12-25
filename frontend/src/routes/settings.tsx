@@ -55,43 +55,47 @@ function SettingsPage() {
   const failed = () => toast.error("That didn't work. Please try again.");
 
   return (
-    <AppShell back title="Settings & Profile">
-      <div className="tech-card mb-4 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl p-4">
-        <span className="grid size-12 place-items-center rounded-full bg-primary/20 text-lg font-bold text-cyan">
-          {name.charAt(0).toUpperCase()}
+    <AppShell back showNav title="Settings & Profile">
+      <div className="holo-card holo-sheen mb-4 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3.5 rounded-2xl p-4">
+        <span className="neon-avatar-ring grid size-13 place-items-center rounded-full">
+          <span className="grid size-full place-items-center rounded-full bg-[#06122c] text-lg font-bold text-cyan">
+            {name.charAt(0).toUpperCase()}
+          </span>
         </span>
         <span className="min-w-0">
-          <span className="block truncate font-semibold">{name}</span>
+          <span className="block truncate font-bold">{name}</span>
           {user?.email && user.email !== name && <span className="block truncate text-xs text-muted-foreground">{user.email}</span>}
-          <span className="mt-0.5 block text-xs text-muted-foreground">
+          <span className="mt-0.5 block text-xs text-cyan">
             {s.sessions.length} sessions · {s.avgUnderstanding ? `${s.avgUnderstanding}% avg mastery` : "Start learning"}
           </span>
         </span>
       </div>
 
       {/* Free Chat & Analysis Credits Card */}
-      <div className="mb-4 grid grid-cols-2 gap-2">
-        <div className="tech-card flex items-center gap-2 rounded-2xl p-3 text-xs">
+      <div className="mb-4 grid grid-cols-2 gap-2.5">
+        <div className="holo-card flex items-center gap-2.5 rounded-2xl p-3 text-xs">
           <InfinityIcon className="size-4.5 shrink-0 text-sky" />
           <div>
             <p className="font-semibold">Text Chats</p>
-            <p className="text-[11px] text-muted-foreground">Always Free</p>
+            <p className="text-[11px] text-sky/75">Always Free</p>
           </div>
         </div>
-        <div className="tech-card flex items-center gap-2 rounded-2xl p-3 text-xs">
+        <div className="holo-card flex items-center gap-2.5 rounded-2xl p-3 text-xs">
           <Zap className="size-4.5 shrink-0 text-cyan" />
           <div>
             <p className="font-semibold text-cyan">
               {s.analysisCreditsRemaining ?? s.analysisCreditsLimit}/{s.analysisCreditsLimit}
             </p>
-            <p className="text-[11px] text-muted-foreground">Analysis Today</p>
+            <p className="text-[11px] text-sky/75">Analysis Today</p>
           </div>
         </div>
       </div>
 
       {/* Live Backend & AI Status Card */}
-      <div className="tech-card mb-4 flex items-center gap-3 rounded-2xl p-3.5 text-xs">
-        <Cpu className="size-5 shrink-0 text-cyan" />
+      <div className="holo-card mb-4 flex items-center gap-3 rounded-2xl p-3.5 text-xs">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-sky/30 bg-sky/10 text-cyan">
+          <Cpu className="size-4.5" />
+        </span>
         <div className="min-w-0">
           <p className="font-semibold text-foreground">
             {health ? `Socratic v${health.version} · ${providerLabel(health.active_provider)}` : "Backend Offline"}
@@ -221,7 +225,7 @@ function SettingsPage() {
       </div>
 
       <p className="mt-6 text-center text-xs text-muted-foreground">
-        Socratic AI v2.0 · Free chats, daily Analysis credits &amp; private student data.
+        Socratic AI v2.3 · Free chats, daily Analysis credits &amp; private student data.
       </p>
     </AppShell>
   );

@@ -68,28 +68,30 @@ jobs:
 
       - name: Prepare APK artifact
         run: |
-          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk SocraticAI-v2.2.apk
-          ls -lh SocraticAI-v2.2.apk
+          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk SocraticAI-v2.3.apk
+          ls -lh SocraticAI-v2.3.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SocraticAI-v2.2-APK
-          path: SocraticAI-v2.2.apk
+          name: SocraticAI-v2.3-APK
+          path: SocraticAI-v2.3.apk
           retention-days: 30
 
       - name: Publish APK Release for direct phone download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.2-android
-          name: Socratic AI v2.2 — Android App (.apk)
+          tag_name: v2.3-android
+          name: Socratic AI v2.3 — Android App (.apk)
           body: |
-            Installable Android APK for **Socratic AI v2.2**!
-            - **NEW:** **Continue with Google** & **Continue with GitHub** sign-in via Supabase Auth + native Android Chrome Custom Tab & deep-link callback (`edu.socraticai.app://login-callback`)
-            - Includes Android system back fix, playful **Free Chat** block (`0` credits), auto-growing multi-line composer, UI polish, Creator memory (**Dhilip Kumar, the average college student**), native Android Read Aloud (TTS), Camera/Image doubts, Live Mic & Voice upload, and 7 Indian languages
+            Installable Android APK for **Socratic AI v2.3**!
+            - **NEW Animated Sci-Fi UI Redesign:** Bespoke 3D Socra robot hero & avatar artwork, rotating dual neon energy rings, floating hologram platform, shimmering glass cards, floating particles
+            - **NEW Futuristic Bottom Navigation:** Raised glowing breathing neural **Socra** Free Chat button (`Home`, `Progress`, `Socra`, `Modes`, `Profile`)
+            - **NEW Progress Mastery Ring:** Animated glowing SVG mastery ring & session cards + **Achievement Unlocked!** trophy banner
+            - Keeps ALL working features: Google & GitHub OAuth sign-in, native Android Read Aloud (TTS), Android system back fix, Free Chat (`0` credits), multi-line composer, Camera/Image doubts, Live Mic & Voice upload, 7 Indian languages & Creator memory (**Dhilip Kumar, the average college student**)
 
-            Download **`SocraticAI-v2.2.apk`** below on your Android phone and tap to update/install.
-          files: SocraticAI-v2.2.apk
+            Download **`SocraticAI-v2.3.apk`** below on your Android phone and tap to update/install.
+          files: SocraticAI-v2.3.apk
           make_latest: "true"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
