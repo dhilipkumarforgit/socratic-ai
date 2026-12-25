@@ -1,0 +1,33 @@
+# One-click Render Blueprint for Socratic AI FastAPI Backend (Free Tier)
+# Connect this folder to Render -> New -> Blueprint -> add secret keys in Render Dashboard!
+services:
+  - type: web
+    name: socratic-ai-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: AI_PROVIDER
+        value: auto
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: REQUIRE_SUPABASE_AUTH
+        value: "true"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "12"
+      - key: RATE_LIMIT_PER_DAY
+        value: "120"
+      - key: CORS_ORIGINS
+        sync: false

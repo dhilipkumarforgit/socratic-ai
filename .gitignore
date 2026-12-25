@@ -1,0 +1,26 @@
+# Dependencies & virtualenvs
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Builds & caches
+dist/
+.output/
+.nitro/
+.tanstack/
+
+# Secrets & local databases (NEVER commit!)
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Archives & OS clutter
+*.zip
+.DS_Store
+.lovable/
