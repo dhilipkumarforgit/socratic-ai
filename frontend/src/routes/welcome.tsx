@@ -24,7 +24,7 @@ function Welcome() {
         <Assistant size={46} />
         <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-cyan">
           <Sparkles className="size-3.5" />
-          v1.0 Blueprint
+          v2.0
         </span>
       </div>
 

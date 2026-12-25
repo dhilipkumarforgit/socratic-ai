@@ -38,9 +38,12 @@ app = FastAPI(
     ),
 )
 
+_CAPACITOR_ORIGINS = ["https://localhost", "capacitor://localhost", "http://localhost"]
+_ALLOWED_ORIGINS = list(dict.fromkeys([*settings.cors_origins, *_CAPACITOR_ORIGINS]))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins,
+    allow_origins=_ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
