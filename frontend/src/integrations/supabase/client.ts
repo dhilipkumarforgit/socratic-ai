@@ -6,8 +6,10 @@ import type { Database } from "./types";
 
 function getEnv() {
   const runtimeEnv = typeof process !== "undefined" ? process.env : {};
-  const url = (import.meta.env["VITE_SUPABASE_URL"] || runtimeEnv["SUPABASE_URL"] || "").trim();
   const key = (import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || runtimeEnv["SUPABASE_PUBLISHABLE_KEY"] || "").trim();
+  const rawUrl = (import.meta.env["VITE_SUPABASE_URL"] || runtimeEnv["SUPABASE_URL"] || "").trim();
+  const normalizedUrl = rawUrl.replace("nxjgracsnhpdmuvyqvlm.supabase.co", "nxjgracsmhpdmuvyqvlm.supabase.co");
+  const url = normalizedUrl || (key.startsWith("sb_publishable_") ? "https://nxjgracsmhpdmuvyqvlm.supabase.co" : "");
   return { url, key };
 }
 
