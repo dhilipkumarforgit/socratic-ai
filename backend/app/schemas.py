@@ -21,6 +21,8 @@ class HealthResponse(BaseModel):
     groq_configured: bool = False
     openai_configured: bool
     supabase_configured: bool
+    supabase_host: str = ""
+    supabase_key_format: str = "missing"
     auth_mode: str
     rate_limit_per_minute: int = 12
     rate_limit_per_day: int = 120

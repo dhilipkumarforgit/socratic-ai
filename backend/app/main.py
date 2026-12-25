@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.auth import get_optional_user, require_user
+from app.auth import require_user, verify_request_user
 from app.config import Settings, get_settings
 from app.rate_limit import tutor_rate_limiter
 from app.schemas import (
@@ -60,14 +60,31 @@ def _enforce_rate_limit(request: Request, cfg: Settings, user: dict[str, Any] | 
         )
 
 
+def _supabase_key_format(key: str) -> str:
+    if not key:
+        return "missing"
+    if key.startswith("sb_publishable_"):
+        return "sb_publishable"
+    if key.startswith("sb_secret_"):
+        return "sb_secret_warning"
+    if key.startswith("eyJ"):
+        return "jwt_legacy"
+    return "unknown"
+
+
 @app.get("/health", response_model=HealthResponse, tags=["System"])
 async def health(cfg: Settings = Depends(get_settings)) -> HealthResponse:
+    from urllib.parse import urlparse
+
+    host = urlparse(cfg.supabase_url).netloc if cfg.supabase_url else ""
     return HealthResponse(
         active_provider=cfg.active_provider,
         gemini_configured=cfg.gemini_configured,
         groq_configured=cfg.groq_configured,
         openai_configured=cfg.openai_configured,
         supabase_configured=cfg.supabase_configured,
+        supabase_host=host,
+        supabase_key_format=_supabase_key_format(cfg.supabase_anon_key),
         auth_mode="supabase" if cfg.supabase_configured else "local_demo",
         rate_limit_per_minute=cfg.rate_limit_per_minute,
         rate_limit_per_day=cfg.rate_limit_per_day,
@@ -129,11 +146,12 @@ async def logout_local(
 async def tutor_start(
     req: TutorStartRequest,
     request: Request,
+    authorization: str | None = Header(default=None),
     cfg: Settings = Depends(get_settings),
-    user: dict[str, Any] | None = Depends(get_optional_user),
 ) -> TutorResponse:
+    user, reason = await verify_request_user(authorization, cfg)
     if cfg.require_supabase_auth and not user:
-        raise HTTPException(status_code=401, detail="Authentication required.")
+        raise HTTPException(status_code=401, detail=f"Authentication required ({reason}).")
     _enforce_rate_limit(request, cfg, user)
     return await start_tutor_session(cfg, req)
 
@@ -142,11 +160,12 @@ async def tutor_start(
 async def tutor_message(
     req: TutorMessageRequest,
     request: Request,
+    authorization: str | None = Header(default=None),
     cfg: Settings = Depends(get_settings),
-    user: dict[str, Any] | None = Depends(get_optional_user),
 ) -> TutorResponse:
+    user, reason = await verify_request_user(authorization, cfg)
     if cfg.require_supabase_auth and not user:
-        raise HTTPException(status_code=401, detail="Authentication required.")
+        raise HTTPException(status_code=401, detail=f"Authentication required ({reason}).")
     if req.action != "end":
         _enforce_rate_limit(request, cfg, user)
     return await handle_tutor_message(cfg, req)

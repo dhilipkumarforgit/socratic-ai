@@ -23,8 +23,8 @@ class Settings:
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "").strip()
     openai_model: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
     # Supabase Auth & Postgres
-    supabase_url: str = os.getenv("SUPABASE_URL", "").strip().rstrip("/").replace("nxjgracsnhpdmuvyqvlm.supabase.co", "nxjgracsmhpdmuvyqvlm.supabase.co")
-    supabase_anon_key: str = os.getenv("SUPABASE_ANON_KEY", "").strip()
+    supabase_url: str = os.getenv("SUPABASE_URL", "").strip().strip('"').strip("'").rstrip("/").replace("nxjgracsnhpdmuvyqvlm.supabase.co", "nxjgracsmhpdmuvyqvlm.supabase.co")
+    supabase_anon_key: str = os.getenv("SUPABASE_ANON_KEY", "").strip().strip('"').strip("'")
     # Local SQLite fallback DB (used when Supabase is not configured)
     local_db_path: str = os.getenv("LOCAL_DB_PATH", str(BASE_DIR / "data" / "socratic_local.db"))
     local_auth_secret: str = os.getenv("LOCAL_AUTH_SECRET", "").strip() or secrets.token_hex(32)
