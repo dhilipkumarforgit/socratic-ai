@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.auth import require_user, verify_request_user
 from app.config import Settings, get_settings
+from app.credits import analysis_credit_manager
 from app.rate_limit import tutor_rate_limiter
 from app.schemas import (
     AuthResponse,
+    CreditsResponse,
     HealthResponse,
     LoginRequest,
     ProfileUpdateRequest,
@@ -27,11 +30,11 @@ settings = get_settings()
 
 app = FastAPI(
     title="Socratic AI Backend API",
-    version="1.0.0",
+    version="2.0.0",
     description=(
-        "FastAPI backend for Socratic AI — adaptive multilingual tutoring powered by "
-        "Gemini Flash-Lite (with Groq free backup, OpenAI option, and local fallback), "
-        "per-user rate limiting, and Supabase Auth / Postgres."
+        "FastAPI backend for Socratic AI v2.0 — free unlimited Socratic chats, "
+        "daily Analysis credits (Image Doubt, Voice Audio, Check Me & Summary), "
+        "7 Indian languages (en, ta, tanglish, hi, ml, kn, te), Gemini multimodal + Groq fallback."
     ),
 )
 
@@ -44,13 +47,16 @@ app.add_middleware(
 )
 
 
-def _enforce_rate_limit(request: Request, cfg: Settings, user: dict[str, Any] | None) -> None:
+def _client_key(request: Request, user: dict[str, Any] | None) -> str:
     if user and user.get("id"):
-        key = f"user:{user['id']}"
-    else:
-        forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
-        client_ip = forwarded or (request.client.host if request.client else "unknown")
-        key = f"ip:{client_ip}"
+        return f"user:{user['id']}"
+    forwarded = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    client_ip = forwarded or (request.client.host if request.client else "unknown")
+    return f"ip:{client_ip}"
+
+
+def _enforce_rate_limit(request: Request, cfg: Settings, user: dict[str, Any] | None) -> None:
+    key = _client_key(request, user)
     result = tutor_rate_limiter.check(key, cfg.rate_limit_per_minute, cfg.rate_limit_per_day)
     if not result.allowed:
         raise HTTPException(
@@ -74,8 +80,6 @@ def _supabase_key_format(key: str) -> str:
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
 async def health(cfg: Settings = Depends(get_settings)) -> HealthResponse:
-    from urllib.parse import urlparse
-
     host = urlparse(cfg.supabase_url).netloc if cfg.supabase_url else ""
     return HealthResponse(
         active_provider=cfg.active_provider,
@@ -88,6 +92,27 @@ async def health(cfg: Settings = Depends(get_settings)) -> HealthResponse:
         auth_mode="supabase" if cfg.supabase_configured else "local_demo",
         rate_limit_per_minute=cfg.rate_limit_per_minute,
         rate_limit_per_day=cfg.rate_limit_per_day,
+        chat_is_free=True,
+        analysis_credits_per_day=cfg.analysis_credits_per_day,
+    )
+
+
+@app.get("/api/credits", response_model=CreditsResponse, tags=["Credits"])
+async def get_credits(
+    request: Request,
+    authorization: str | None = Header(default=None),
+    cfg: Settings = Depends(get_settings),
+) -> CreditsResponse:
+    user, reason = await verify_request_user(authorization, cfg)
+    if cfg.require_supabase_auth and not user:
+        raise HTTPException(status_code=401, detail=f"Authentication required ({reason}).")
+    st = analysis_credit_manager.status(_client_key(request, user), cfg.analysis_credits_per_day)
+    return CreditsResponse(
+        chat_is_free=True,
+        analysis_credits_used=st.used,
+        analysis_credits_remaining=st.remaining,
+        analysis_credits_limit=st.limit,
+        resets_at_utc=st.resets_at_utc,
     )
 
 
@@ -152,8 +177,28 @@ async def tutor_start(
     user, reason = await verify_request_user(authorization, cfg)
     if cfg.require_supabase_auth and not user:
         raise HTTPException(status_code=401, detail=f"Authentication required ({reason}).")
+    if not req.question.strip() and not req.media:
+        raise HTTPException(status_code=400, detail="Please enter a question or attach an image/voice message.")
     _enforce_rate_limit(request, cfg, user)
-    return await start_tutor_session(cfg, req)
+
+    key = _client_key(request, user)
+    # Normal text chats are FREE (0 credits). Image/Voice multimodal analysis uses 1 daily Analysis credit.
+    cost = 1 if req.media is not None else 0
+    credit_st = analysis_credit_manager.consume(key, cfg.analysis_credits_per_day, cost=cost)
+    if not credit_st.allowed:
+        raise HTTPException(
+            status_code=402,
+            detail=(
+                f"Daily Analysis credits ({credit_st.limit}/{credit_st.limit}) finished! "
+                "Normal Socratic text chats are still FREE — come back tomorrow for more image/voice analysis."
+            ),
+        )
+    return await start_tutor_session(
+        cfg,
+        req,
+        credit_cost=cost,
+        credits_remaining=credit_st.remaining,
+    )
 
 
 @app.post("/api/tutor/message", response_model=TutorResponse, tags=["Socratic Tutor"])
@@ -168,7 +213,27 @@ async def tutor_message(
         raise HTTPException(status_code=401, detail=f"Authentication required ({reason}).")
     if req.action != "end":
         _enforce_rate_limit(request, cfg, user)
-    return await handle_tutor_message(cfg, req)
+
+    key = _client_key(request, user)
+    # Text replies, hints & explanations are FREE (0 credits)!
+    # Analysis features (Image, Voice, Understanding Check, End Mastery Summary) use 1 Analysis credit.
+    is_analysis = bool(req.media is not None or req.action in ("check_understanding", "end"))
+    cost = 1 if is_analysis else 0
+    credit_st = analysis_credit_manager.consume(key, cfg.analysis_credits_per_day, cost=cost)
+    if not credit_st.allowed:
+        raise HTTPException(
+            status_code=402,
+            detail=(
+                f"Daily Analysis credits ({credit_st.limit}/{credit_st.limit}) finished! "
+                "Normal Socratic text chats, hints & explanations remain FREE."
+            ),
+        )
+    return await handle_tutor_message(
+        cfg,
+        req,
+        credit_cost=cost,
+        credits_remaining=credit_st.remaining,
+    )
 
 
 # --- Persistent Profile & Sessions (local SQLite fallback; isolated per user_id) ---

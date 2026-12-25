@@ -1,14 +1,19 @@
-// Typed API client for the Socratic AI FastAPI backend.
-// Uses VITE_API_URL when deployed standalone (e.g. Vercel / Capacitor Android),
-// or falls back to the Vite dev proxy `/backend` -> http://127.0.0.1:8000.
+// Typed API client for the Socratic AI v2.0 FastAPI backend.
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 
-export type Lang = "en" | "ta" | "tanglish" | "hi";
+export type Lang = "en" | "ta" | "tanglish" | "hi" | "ml" | "kn" | "te";
 export type Level = "beginner" | "intermediate" | "advanced";
 export type Mode = "learn" | "practice" | "hint" | "revision" | "explain";
 export type Theme = "light" | "dark";
 export type TutorAction = "answer" | "hint" | "explain" | "check_understanding" | "end";
 export type MsgKind = "question" | "hint" | "explain" | "feedback" | "check" | "summary";
+
+export interface MediaAttachment {
+  kind: "image" | "audio";
+  mime_type: string;
+  data_base64: string;
+  filename?: string | undefined;
+}
 
 export interface TutorSummary {
   topic: string;
@@ -28,6 +33,9 @@ export interface ApiTutorMessage {
   kind?: MsgKind;
   hintLevel?: number;
   summary?: TutorSummary;
+  mediaKind?: "image" | "audio";
+  mediaPreview?: string;
+  mediaLabel?: string;
 }
 
 export interface TutorResponse {
@@ -50,6 +58,17 @@ export interface TutorResponse {
   provider: string;
   model: string;
   done: boolean;
+  credit_cost?: number;
+  analysis_credits_remaining?: number | null;
+  analysis_credits_limit?: number;
+}
+
+export interface CreditsResponse {
+  chat_is_free: boolean;
+  analysis_credits_used: number;
+  analysis_credits_remaining: number;
+  analysis_credits_limit: number;
+  resets_at_utc: string;
 }
 
 export interface BackendHealth {
@@ -64,6 +83,9 @@ export interface BackendHealth {
   auth_mode: string;
   rate_limit_per_minute?: number;
   rate_limit_per_day?: number;
+  chat_is_free?: boolean;
+  analysis_credits_per_day?: number;
+  supported_languages?: string[];
 }
 
 export interface LocalUser {
@@ -139,6 +161,10 @@ export function fetchHealth() {
   return apiFetch<BackendHealth>("/health", { method: "GET" }, null);
 }
 
+export function fetchCredits() {
+  return apiFetch<CreditsResponse>("/api/credits", { method: "GET" });
+}
+
 export function localRegister(email: string, password: string, displayName: string) {
   return apiFetch<{ token: string; user: LocalUser; auth_mode: string }>(
     "/api/auth/register",
@@ -163,7 +189,14 @@ export function localLogout(token: string | null) {
   return apiFetch<{ ok: boolean }>("/api/auth/logout", { method: "POST" }, token);
 }
 
-export function startTutor(body: { question: string; mode: Mode; level: Level; language: Lang; session_id?: string }) {
+export function startTutor(body: {
+  question: string;
+  mode: Mode;
+  level: Level;
+  language: Lang;
+  session_id?: string;
+  media?: MediaAttachment | undefined;
+}) {
   return apiFetch<TutorResponse>("/api/tutor/start", { method: "POST", body: JSON.stringify(body) });
 }
 
@@ -186,6 +219,7 @@ export function sendTutorMessage(body: {
   concepts_covered: string[];
   weak_concepts: string[];
   understanding_score: number;
+  media?: MediaAttachment | undefined;
 }) {
   return apiFetch<TutorResponse>("/api/tutor/message", { method: "POST", body: JSON.stringify(body) });
 }

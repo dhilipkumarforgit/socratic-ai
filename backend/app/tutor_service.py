@@ -18,11 +18,31 @@ def _mastery_label(score: int) -> str:
     return "Needs Revision"
 
 
-async def start_tutor_session(settings: Settings, req: TutorStartRequest) -> TutorResponse:
+async def start_tutor_session(
+    settings: Settings,
+    req: TutorStartRequest,
+    *,
+    credit_cost: int = 0,
+    credits_remaining: int | None = None,
+) -> TutorResponse:
     session_id = req.session_id or str(uuid.uuid4())
-    curr = _find_curriculum(req.question, "")
-    subject = curr["subject"] if curr else detect_subject(req.question)
-    topic = curr["topic"] if curr else extract_topic(req.question)
+    effective_question = req.question.strip() or (
+        "Please analyze my uploaded image and guide me step by step."
+        if (req.media and req.media.kind == "image")
+        else ("Please listen to my voice message and guide me step by step." if req.media else "Core Concept")
+    )
+    curr = None if req.media else _find_curriculum(effective_question, "")
+    subject = curr["subject"] if curr else (
+        "Visual Doubt" if (req.media and req.media.kind == "image" and not req.question.strip())
+        else ("Voice Doubt" if (req.media and req.media.kind == "audio" and not req.question.strip())
+              else detect_subject(effective_question))
+    )
+    topic = curr["topic"] if curr else (
+        (req.media.filename or "Image Doubt").rsplit(".", 1)[0][:60]
+        if (req.media and req.media.kind == "image" and not req.question.strip())
+        else ("Voice Question" if (req.media and req.media.kind == "audio" and not req.question.strip())
+              else extract_topic(effective_question))
+    )
     system_prompt = build_socratic_system_prompt(
         subject=subject,
         topic=topic,
@@ -32,13 +52,14 @@ async def start_tutor_session(settings: Settings, req: TutorStartRequest) -> Tut
         action="explain" if req.mode == "explain" else ("hint" if req.mode == "hint" else "answer"),
         hint_level=0,
         misses=0,
+        has_media=req.media.kind if req.media else None,
     )
     out = await generate_socratic_turn(
         settings=settings,
         system_prompt=system_prompt,
         history=[],
-        user_text=req.question,
-        question=req.question,
+        user_text=effective_question,
+        question=effective_question,
         topic=topic,
         subject=subject,
         mode=req.mode,
@@ -49,6 +70,7 @@ async def start_tutor_session(settings: Settings, req: TutorStartRequest) -> Tut
         hint_level=0,
         misses=0,
         is_start=True,
+        media=req.media,
     )
     kind = "explain" if req.mode == "explain" else ("hint" if req.mode == "hint" else "question")
     covered = [out.concept_tag] if out.concept_tag else []
@@ -71,12 +93,21 @@ async def start_tutor_session(settings: Settings, req: TutorStartRequest) -> Tut
         provider=out.provider,
         model=out.model,
         done=False,
+        credit_cost=credit_cost,
+        analysis_credits_remaining=credits_remaining,
+        analysis_credits_limit=settings.analysis_credits_per_day,
     )
 
 
-async def handle_tutor_message(settings: Settings, req: TutorMessageRequest) -> TutorResponse:
+async def handle_tutor_message(
+    settings: Settings,
+    req: TutorMessageRequest,
+    *,
+    credit_cost: int = 0,
+    credits_remaining: int | None = None,
+) -> TutorResponse:
     session_id = req.session_id or str(uuid.uuid4())
-    curr = _find_curriculum(req.question, req.topic)
+    curr = None if req.media else _find_curriculum(req.question, req.topic)
     subject = req.subject or (curr["subject"] if curr else detect_subject(req.question))
     topic = req.topic or (curr["topic"] if curr else extract_topic(req.question))
     covered = list(req.concepts_covered)
@@ -123,12 +154,15 @@ async def handle_tutor_message(settings: Settings, req: TutorMessageRequest) -> 
             "ta": "அருமையான முயற்சி! உங்கள் கற்றல் சுருக்கம் இதோ.",
             "tanglish": "Semma effort buddy! Idho unga learning summary.",
             "hi": "बढ़िया प्रयास! यह रहा आपका सीखने का सारांश।",
+            "ml": "മികച്ച ശ്രമം! നിങ്ങളുടെ പഠന സംഗ്രഹം ഇതാ.",
+            "kn": "ಅದ್ಭುತ ಪ್ರಯತ್ನ! ನಿಮ್ಮ ಕಲಿಕೆಯ ಸಾರಾಂಶ ಇಲ್ಲಿದೆ.",
+            "te": "అద్భుతమైన ప్రయత్నం! మీ నేర్చుకునే సారాంశం ఇదిగో.",
         }
         return TutorResponse(
             session_id=session_id,
             topic=topic,
             subject=subject,
-            reply=reply_map[req.language],
+            reply=reply_map.get(req.language, reply_map["en"]),
             kind="summary",
             evaluation="neutral",
             hint_level=hint_level,
@@ -143,17 +177,26 @@ async def handle_tutor_message(settings: Settings, req: TutorMessageRequest) -> 
             summary=summary,
             provider=settings.active_provider,
             model=settings.gemini_model if settings.active_provider == "gemini" else (
-                settings.openai_model if settings.active_provider == "openai" else "socratic-pedagogy-v1"
+                settings.groq_model if settings.active_provider == "groq" else (
+                    settings.openai_model if settings.active_provider == "openai" else "socratic-pedagogy-v1"
+                )
             ),
             done=True,
+            credit_cost=credit_cost,
+            analysis_credits_remaining=credits_remaining,
+            analysis_credits_limit=settings.analysis_credits_per_day,
         )
 
-    prompt_text = req.user_message.strip() or {
-        "hint": "Please give me the next progressive hint.",
-        "explain": "Please explain this step simply with an example.",
-        "check_understanding": "Ask me one understanding check question.",
-        "answer": req.question,
-    }[req.action]
+    prompt_text = req.user_message.strip() or (
+        "Please analyze my uploaded image and guide me step by step."
+        if (req.media and req.media.kind == "image")
+        else ("Please listen to my voice message and guide me step by step." if req.media else {
+            "hint": "Please give me the next progressive hint.",
+            "explain": "Please explain this step simply with an example.",
+            "check_understanding": "Ask me one understanding check question.",
+            "answer": req.question,
+        }[req.action])
+    )
 
     system_prompt = build_socratic_system_prompt(
         subject=subject,
@@ -165,6 +208,7 @@ async def handle_tutor_message(settings: Settings, req: TutorMessageRequest) -> 
         hint_level=hint_level,
         misses=misses,
         weak_concepts=weak,
+        has_media=req.media.kind if req.media else None,
     )
     out = await generate_socratic_turn(
         settings=settings,
@@ -182,6 +226,7 @@ async def handle_tutor_message(settings: Settings, req: TutorMessageRequest) -> 
         hint_level=hint_level,
         misses=misses,
         is_start=False,
+        media=req.media,
     )
 
     if out.concept_tag and out.concept_tag not in covered:
@@ -242,4 +287,7 @@ async def handle_tutor_message(settings: Settings, req: TutorMessageRequest) -> 
         provider=out.provider,
         model=out.model,
         done=False,
+        credit_cost=credit_cost,
+        analysis_credits_remaining=credits_remaining,
+        analysis_credits_limit=settings.analysis_credits_per_day,
     )

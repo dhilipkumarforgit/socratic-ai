@@ -1,23 +1,26 @@
 // App state: supports independent Supabase Postgres + RLS when configured,
-// and falls back seamlessly to FastAPI persistent SQLite in Local Student Mode.
+// and caches preferred language (including ml/kn/te) + autoRead locally so all 7 languages
+// work immediately even before optional SQL migration #3 is applied.
 import { useSyncExternalStore } from "react";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import {
   clearLocalSessions,
   deleteLocalSession,
+  fetchCredits,
   fetchLocalProfile,
   fetchLocalSession,
   fetchLocalSessions,
   updateLocalProfile,
   upsertLocalSession,
   type ApiTutorMessage,
+  type Lang,
+  type Level,
+  type Mode,
+  type Theme,
 } from "./api";
 
-export type Lang = "en" | "ta" | "tanglish" | "hi";
-export type Level = "beginner" | "intermediate" | "advanced";
-export type Mode = "learn" | "practice" | "hint" | "revision" | "explain";
-export type Theme = "light" | "dark";
+export type { Lang, Level, Mode, Theme };
 
 export interface Session {
   id: string;
@@ -39,6 +42,9 @@ export interface AppState {
   lang: Lang;
   level: Level;
   theme: Theme;
+  autoRead: boolean;
+  analysisCreditsRemaining: number | null;
+  analysisCreditsLimit: number;
   sessions: Session[];
   weakConcepts: string[];
   avgUnderstanding: number;
@@ -46,12 +52,16 @@ export interface AppState {
 }
 
 const THEME_KEY = "socratic-theme";
-const PREFS = { lang: "en" as Lang, level: "beginner" as Level, theme: "dark" as Theme };
+const LANG_KEY = "socratic-lang";
+const AUTOREAD_KEY = "socratic-autoread";
+const PREFS = { lang: "en" as Lang, level: "beginner" as Level, theme: "dark" as Theme, autoRead: false };
 const DEFAULTS: AppState = {
   userId: null,
   ready: false,
   error: null,
   ...PREFS,
+  analysisCreditsRemaining: 10,
+  analysisCreditsLimit: 10,
   sessions: [],
   weakConcepts: [],
   avgUnderstanding: 0,
@@ -67,7 +77,8 @@ const listeners = new Set<() => void>();
 
 const oneOf = <T extends string>(v: unknown, all: readonly T[], fallback: T): T =>
   all.includes(v as T) ? (v as T) : fallback;
-const LANG_IDS = ["en", "ta", "tanglish", "hi"] as const;
+const LANG_IDS = ["en", "ta", "tanglish", "hi", "ml", "kn", "te"] as const;
+const SUPABASE_LEGACY_LANGS = ["en", "ta", "tanglish", "hi"] as const;
 const LEVEL_IDS = ["beginner", "intermediate", "advanced"] as const;
 const MODE_IDS = ["learn", "practice", "hint", "revision", "explain"] as const;
 const THEME_IDS = ["light", "dark"] as const;
@@ -93,7 +104,12 @@ function load() {
   if (loaded || typeof window === "undefined") return;
   loaded = true;
   try {
-    state = { ...state, theme: oneOf(window.localStorage.getItem(THEME_KEY), THEME_IDS, "dark") };
+    state = {
+      ...state,
+      theme: oneOf(window.localStorage.getItem(THEME_KEY), THEME_IDS, "dark"),
+      lang: oneOf(window.localStorage.getItem(LANG_KEY), LANG_IDS, "en"),
+      autoRead: window.localStorage.getItem(AUTOREAD_KEY) === "1",
+    };
   } catch {
     /* storage unavailable */
   }
@@ -105,6 +121,8 @@ function applyTheme() {
   document.documentElement.classList.toggle("dark", state.theme === "dark");
   try {
     window.localStorage.setItem(THEME_KEY, state.theme);
+    window.localStorage.setItem(LANG_KEY, state.lang);
+    window.localStorage.setItem(AUTOREAD_KEY, state.autoRead ? "1" : "0");
   } catch {
     /* storage unavailable */
   }
@@ -115,6 +133,27 @@ function patch(p: Partial<AppState>) {
   state = { ...state, ...p };
   applyTheme();
   listeners.forEach((l) => l());
+}
+
+export function setCredits(remaining: number | null | undefined, limit?: number) {
+  if (typeof remaining === "number") {
+    patch({
+      analysisCreditsRemaining: remaining,
+      ...(typeof limit === "number" ? { analysisCreditsLimit: limit } : {}),
+    });
+  }
+}
+
+export async function refreshCredits() {
+  try {
+    const c = await fetchCredits();
+    patch({
+      analysisCreditsRemaining: c.analysis_credits_remaining,
+      analysisCreditsLimit: c.analysis_credits_limit,
+    });
+  } catch {
+    /* non-fatal */
+  }
 }
 
 export async function initUser(userId: string, displayName: string | null) {
@@ -139,17 +178,18 @@ export async function initUser(userId: string, displayName: string | null) {
         date: r.date,
       }));
       patch({
-        lang: oneOf(p.lang, LANG_IDS, "en"),
+        lang: oneOf(p.lang, LANG_IDS, state.lang),
         level: oneOf(p.level, LEVEL_IDS, "beginner"),
         theme: oneOf(p.theme, THEME_IDS, "dark"),
         ready: true,
         sessions,
         ...computeAggregates(sessions),
       });
+      void refreshCredits();
     } catch {
       if (initFor !== userId) return;
       initFor = null;
-      patch({ ready: true, error: "Could not reach the Socratic AI backend. Start FastAPI on port 8000 and refresh." });
+      patch({ ready: true, error: "Could not reach the Socratic AI backend. Please refresh." });
     }
     return;
   }
@@ -169,15 +209,23 @@ export async function initUser(userId: string, displayName: string | null) {
     patch({ ready: true, error: "We couldn't load your saved learning. Please reload the page." });
     return;
   }
-  const prefs = p.data
-    ? {
-        lang: oneOf(p.data.lang, LANG_IDS, "en"),
-        level: oneOf(p.data.level, LEVEL_IDS, "beginner"),
-        theme: oneOf(p.data.theme, THEME_IDS, "dark"),
-      }
-    : { lang: state.lang, level: state.level, theme: state.theme };
+  const savedLocalLang =
+    typeof window !== "undefined" ? window.localStorage.getItem(LANG_KEY) : null;
+  const preferredLang: Lang =
+    savedLocalLang && (LANG_IDS as readonly string[]).includes(savedLocalLang)
+      ? (savedLocalLang as Lang)
+      : p.data
+        ? oneOf(p.data.lang, LANG_IDS, "en")
+        : state.lang;
+
+  const prefs = {
+    lang: preferredLang,
+    level: p.data ? oneOf(p.data.level, LEVEL_IDS, "beginner") : state.level,
+    theme: p.data ? oneOf(p.data.theme, THEME_IDS, "dark") : state.theme,
+  };
   if (!p.data) {
-    await supabase.from("profiles").upsert({ user_id: userId, display_name: displayName, ...prefs }, { onConflict: "user_id" });
+    const dbLang = (SUPABASE_LEGACY_LANGS as readonly string[]).includes(prefs.lang) ? prefs.lang : "en";
+    await supabase.from("profiles").upsert({ user_id: userId, display_name: displayName, ...prefs, lang: dbLang }, { onConflict: "user_id" });
   }
   const sessions: Session[] = (s.data ?? []).map((r) => ({
     id: r.id,
@@ -192,6 +240,7 @@ export async function initUser(userId: string, displayName: string | null) {
     date: Date.parse(r.updated_at),
   }));
   patch({ ...prefs, ready: true, sessions, ...computeAggregates(sessions) });
+  void refreshCredits();
 }
 
 export function signedOut() {
@@ -204,28 +253,36 @@ export function signedOut() {
     weakConcepts: [],
     avgUnderstanding: 0,
     totalHints: 0,
-    lang: PREFS.lang,
     level: PREFS.level,
   });
 }
 
-export function setState(p: Partial<Pick<AppState, "lang" | "level" | "theme">>) {
+export function setState(p: Partial<Pick<AppState, "lang" | "level" | "theme" | "autoRead">>) {
   patch(p);
   const userId = state.userId;
   if (!userId) return;
+  if (p.lang === undefined && p.level === undefined && p.theme === undefined) return;
   if (!isSupabaseConfigured()) {
     void updateLocalProfile({ lang: state.lang, level: state.level, theme: state.theme }).catch(() =>
       patch({ error: SAVE_ERROR }),
     );
     return;
   }
+  // Gracefully attempt saving the chosen language to Supabase; if migration #3 isn't run yet
+  // for ml/kn/te, keep it working seamlessly from local cache without surfacing an error banner.
   void supabase
     .from("profiles")
     .upsert(
       { user_id: userId, lang: state.lang, level: state.level, theme: state.theme, updated_at: new Date().toISOString() },
       { onConflict: "user_id" },
     )
-    .then(({ error }) => patch({ error: error ? SAVE_ERROR : null }));
+    .then(({ error }) => {
+      if (!error) return patch({ error: null });
+      if (error.message?.includes("profiles_lang_check")) {
+        return patch({ error: null });
+      }
+      patch({ error: SAVE_ERROR });
+    });
 }
 
 export function saveSession(
@@ -239,6 +296,17 @@ export function saveSession(
   const nextSessions = [{ ...s, date: now }, ...state.sessions.filter((x) => x.id !== s.id)];
   patch({ sessions: nextSessions, ...computeAggregates(nextSessions) });
 
+  // Strip large inline base64 previews before persisting to DB so sessions stay super fast & light
+  const compactMsgs = messages.map((m) => ({
+    role: m.role,
+    text: m.text,
+    ...(m.kind ? { kind: m.kind } : {}),
+    ...(m.hintLevel !== undefined ? { hintLevel: m.hintLevel } : {}),
+    ...(m.summary ? { summary: m.summary } : {}),
+    ...(m.mediaKind ? { mediaKind: m.mediaKind } : {}),
+    ...(m.mediaLabel ? { mediaLabel: m.mediaLabel } : {}),
+  }));
+
   queue = queue.then(async () => {
     if (!isSupabaseConfigured()) {
       try {
@@ -251,7 +319,7 @@ export function saveSession(
           hints_used: s.hintsUsed ?? 0,
           understanding_score: s.understandingScore ?? 0,
           weak_concepts: s.weakConcepts ?? [],
-          messages,
+          messages: compactMsgs,
           tutor_state: tutorState,
         });
         patch({ error: null });
@@ -271,7 +339,7 @@ export function saveSession(
       hints_used: s.hintsUsed ?? 0,
       understanding_score: s.understandingScore ?? 0,
       weak_concepts: (s.weakConcepts ?? []) as NonNullable<Json>,
-      messages: messages as unknown as NonNullable<Json>,
+      messages: compactMsgs as unknown as NonNullable<Json>,
       tutor_state: tutorState as unknown as Json,
       updated_at: new Date(now).toISOString(),
     });

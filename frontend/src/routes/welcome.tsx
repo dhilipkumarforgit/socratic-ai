@@ -10,9 +10,9 @@ export const Route = createFileRoute("/welcome")({
 });
 
 const BENEFITS = [
-  { icon: Brain, title: "Think Independently", desc: "One guiding question at a time — no spoon-feeding." },
-  { icon: Footprints, title: "Progressive Hints", desc: "Gentle clues before simple explanations when stuck." },
-  { icon: Lightbulb, title: "Multilingual & Adaptive", desc: "English, Tamil, Tanglish & Hindi across all subjects." },
+  { icon: Brain, title: "Free Socratic Chat", desc: "One guiding question at a time — no spoon-feeding." },
+  { icon: Footprints, title: "Photo, Voice & Read Aloud", desc: "Snap doubts, send voice notes, and listen to replies." },
+  { icon: Lightbulb, title: "7 Indian Languages", desc: "English, Tamil, Tanglish, Hindi, Malayalam, Kannada & Telugu." },
 ];
 
 function Welcome() {

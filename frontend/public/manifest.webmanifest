@@ -1,13 +1,13 @@
 {
-  "id": "/",
-  "name": "Socratic AI",
+  "name": "Socratic AI — Think Better. Learn Smarter.",
   "short_name": "Socratic AI",
-  "description": "A personal tutor that helps students discover answers through guided questions.",
+  "description": "AI-powered Socratic learning platform with voice, image doubts, 7 Indian languages, and read aloud.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#070D1C",
-  "theme_color": "#070D1C",
+  "orientation": "portrait",
+  "background_color": "#050a18",
+  "theme_color": "#050a18",
   "icons": [
     {
       "src": "/icons/icon-192.png",

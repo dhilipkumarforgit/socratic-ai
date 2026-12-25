@@ -25,7 +25,7 @@ def _normalize_supabase_url(raw: str) -> str:
 @dataclass(frozen=True)
 class Settings:
     ai_provider: str = os.getenv("AI_PROVIDER", "auto").strip().lower()
-    # Gemini Flash-Lite gives the best free-tier rate limits & lowest paid cost (Dec 2026)
+    # Gemini Flash-Lite gives the best free-tier rate limits & supports text + image + audio natively
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "").strip()
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite").strip() or "gemini-3.1-flash-lite"
     # Optional Groq free-tier backup for extra zero-cost reliability
@@ -41,9 +41,11 @@ class Settings:
     local_db_path: str = os.getenv("LOCAL_DB_PATH", str(BASE_DIR / "data" / "socratic_local.db"))
     local_auth_secret: str = os.getenv("LOCAL_AUTH_SECRET", "").strip() or secrets.token_hex(32)
     require_supabase_auth: bool = os.getenv("REQUIRE_SUPABASE_AUTH", "false").strip().lower() == "true"
-    # Public safety rate limits to protect free AI quotas
-    rate_limit_per_minute: int = max(1, int(os.getenv("RATE_LIMIT_PER_MINUTE", "12")))
-    rate_limit_per_day: int = max(5, int(os.getenv("RATE_LIMIT_PER_DAY", "120")))
+    # Chats are FREE; generous anti-spam rate limit protects backend availability
+    rate_limit_per_minute: int = max(1, int(os.getenv("RATE_LIMIT_PER_MINUTE", "20")))
+    rate_limit_per_day: int = max(20, int(os.getenv("RATE_LIMIT_PER_DAY", "500")))
+    # Daily free Analysis credits (used for Image Doubt, Voice Audio, Check Me & Mastery Summary)
+    analysis_credits_per_day: int = max(1, int(os.getenv("ANALYSIS_CREDITS_PER_DAY", "10")))
     cors_origins: list[str] = field(
         default_factory=lambda: [
             origin.strip()
@@ -81,7 +83,6 @@ class Settings:
             return "openai" if self.openai_configured else "local_fallback"
         if self.ai_provider == "local":
             return "local_fallback"
-        # auto fallback priority: Gemini -> Groq -> OpenAI -> Local Socratic Engine
         if self.gemini_configured:
             return "gemini"
         if self.groq_configured:

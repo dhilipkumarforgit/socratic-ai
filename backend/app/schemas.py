@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Literal, Optional
 from pydantic import BaseModel, EmailStr, Field
 
-Lang = Literal["en", "ta", "tanglish", "hi"]
+Lang = Literal["en", "ta", "tanglish", "hi", "ml", "kn", "te"]
 Level = Literal["beginner", "intermediate", "advanced"]
 Mode = Literal["learn", "practice", "hint", "revision", "explain"]
 Theme = Literal["light", "dark"]
@@ -15,7 +15,7 @@ Evaluation = Literal["correct", "partial", "incorrect", "unclear", "neutral"]
 class HealthResponse(BaseModel):
     status: str = "ok"
     app: str = "Socratic AI Backend"
-    version: str = "1.0.0"
+    version: str = "2.0.0"
     active_provider: str
     gemini_configured: bool
     groq_configured: bool = False
@@ -24,8 +24,27 @@ class HealthResponse(BaseModel):
     supabase_host: str = ""
     supabase_key_format: str = "missing"
     auth_mode: str
-    rate_limit_per_minute: int = 12
-    rate_limit_per_day: int = 120
+    rate_limit_per_minute: int = 20
+    rate_limit_per_day: int = 500
+    chat_is_free: bool = True
+    analysis_credits_per_day: int = 10
+    supported_languages: list[str] = Field(default_factory=lambda: ["en", "ta", "tanglish", "hi", "ml", "kn", "te"])
+
+
+class CreditsResponse(BaseModel):
+    chat_is_free: bool = True
+    analysis_credits_used: int
+    analysis_credits_remaining: int
+    analysis_credits_limit: int
+    resets_at_utc: str
+
+
+class MediaAttachment(BaseModel):
+    kind: Literal["image", "audio"]
+    mime_type: str = Field(min_length=3, max_length=120)
+    # Base64 string without data: URL prefix (~5 MB max raw file size)
+    data_base64: str = Field(min_length=8, max_length=7_000_000)
+    filename: Optional[str] = Field(default=None, max_length=160)
 
 
 class RegisterRequest(BaseModel):
@@ -74,11 +93,12 @@ class TutorSummary(BaseModel):
 
 
 class TutorStartRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=4000)
+    question: str = Field(default="", max_length=4000)
     mode: Mode = "learn"
     level: Level = "beginner"
     language: Lang = "en"
     session_id: Optional[str] = None
+    media: Optional[MediaAttachment] = None
 
 
 class TutorMessageRequest(BaseModel):
@@ -100,6 +120,7 @@ class TutorMessageRequest(BaseModel):
     concepts_covered: list[str] = Field(default_factory=list)
     weak_concepts: list[str] = Field(default_factory=list)
     understanding_score: int = Field(default=50, ge=0, le=100)
+    media: Optional[MediaAttachment] = None
 
 
 class TutorResponse(BaseModel):
@@ -122,6 +143,9 @@ class TutorResponse(BaseModel):
     provider: str
     model: str
     done: bool = False
+    credit_cost: int = 0
+    analysis_credits_remaining: Optional[int] = None
+    analysis_credits_limit: int = 10
 
 
 class ProfileUpdateRequest(BaseModel):

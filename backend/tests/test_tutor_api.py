@@ -197,7 +197,7 @@ def test_tutor_newtons_law_socratic_flow():
     assert len(ed["summary"]["weak_areas"]) >= 1
 
 
-@pytest.mark.parametrize("lang", ["en", "ta", "tanglish", "hi"])
+@pytest.mark.parametrize("lang", ["en", "ta", "tanglish", "hi", "ml", "kn", "te"])
 def test_multilingual_start(lang: str):
     r = client.post(
         "/api/tutor/start",
@@ -206,6 +206,54 @@ def test_multilingual_start(lang: str):
     assert r.status_code == 200
     assert r.json()["subject"] == "Biology"
     assert len(r.json()["reply"]) > 20
+
+
+def test_free_chat_vs_analysis_credits():
+    from app.credits import AnalysisCreditManager
+
+    cm = AnalysisCreditManager()
+    # Normal chats cost 0 credits (free unlimited)
+    assert cm.consume("u1", limit=2, cost=0).remaining == 2
+    assert cm.consume("u1", limit=2, cost=0).allowed is True
+    # Analysis actions consume 1 credit each
+    c1 = cm.consume("u1", limit=2, cost=1)
+    assert c1.allowed is True and c1.remaining == 1
+    c2 = cm.consume("u1", limit=2, cost=1)
+    assert c2.allowed is True and c2.remaining == 0
+    c3 = cm.consume("u1", limit=2, cost=1)
+    assert c3.allowed is False and c3.remaining == 0
+    # Free chat still allowed even when analysis credits are 0!
+    free_after = cm.consume("u1", limit=2, cost=0)
+    assert free_after.allowed is True
+
+
+def test_credits_endpoint_and_media_fallback():
+    c = client.get("/api/credits")
+    assert c.status_code == 200
+    cb = c.json()
+    assert cb["chat_is_free"] is True
+    assert cb["analysis_credits_limit"] >= 1
+
+    before = cb["analysis_credits_remaining"]
+    # Uploading an image attachment consumes 1 analysis credit
+    r = client.post(
+        "/api/tutor/start",
+        json={
+            "question": "Help me solve this circuit diagram",
+            "mode": "learn",
+            "level": "beginner",
+            "language": "ta",
+            "media": {
+                "kind": "image",
+                "mime_type": "image/jpeg",
+                "data_base64": "aGVsbG8td29ybGQ=",
+                "filename": "circuit.jpg",
+            },
+        },
+    )
+    assert r.status_code == 200
+    assert r.json()["credit_cost"] == 1
+    assert r.json()["analysis_credits_remaining"] == before - 1
 
 
 def test_universal_any_subject_fallback():

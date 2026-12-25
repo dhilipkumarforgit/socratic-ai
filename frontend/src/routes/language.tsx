@@ -17,7 +17,7 @@ function Language() {
       <div className="space-y-3">
         {LANGS.map((l) => <OptionCard key={l.id} active={s.lang === l.id} onClick={() => setState({ lang: l.id })} title={l.label} desc={l.native} />)}
       </div>
-      <p className="mt-5 text-xs text-muted-foreground">Note: topic lessons are written in English; tutor feedback and guidance follow your chosen language.</p>
+      <p className="mt-5 text-xs text-muted-foreground">Live Gemini AI responds in all 7 languages: English, Tamil, Tanglish, Hindi, Malayalam, Kannada &amp; Telugu — including Read Aloud!</p>
     </AppShell>
   );
 }

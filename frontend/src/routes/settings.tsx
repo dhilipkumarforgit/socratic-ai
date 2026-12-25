@@ -1,5 +1,21 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
-import { ChevronRight, Cpu, Globe, History, Info, LogOut, Moon, RotateCcw, Trash2, TrendingUp, UserCog } from "lucide-react";
+import {
+  ChevronRight,
+  Cpu,
+  Download,
+  Globe,
+  History,
+  Infinity as InfinityIcon,
+  Info,
+  LogOut,
+  Moon,
+  RotateCcw,
+  Trash2,
+  TrendingUp,
+  UserCog,
+  Volume2,
+  Zap,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
@@ -7,8 +23,9 @@ import { useAuth } from "@/integrations/auth/supabase-auth";
 import { fetchHealth, providerLabel, type BackendHealth } from "@/lib/api";
 import { LANGS } from "@/lib/i18n";
 import { LEVELS } from "@/lib/options";
+import { usePwaInstall } from "@/lib/pwa";
 import { pageHead } from "@/lib/seo";
-import { clearHistory, resetAll, setState, signedOut, useAppState } from "@/lib/store";
+import { clearHistory, refreshCredits, resetAll, setState, signedOut, useAppState } from "@/lib/store";
 
 export const Route = createFileRoute("/settings")({
   head: () => pageHead("Settings", "Socratic AI settings and account."),
@@ -22,6 +39,7 @@ function SettingsPage() {
   const s = useAppState();
   const router = useRouter();
   const { user, authMode, signOut, resetPassword } = useAuth();
+  const { canInstall, installed, install } = usePwaInstall();
   const [error, setError] = useState("");
   const [health, setHealth] = useState<BackendHealth | null>(null);
 
@@ -29,6 +47,7 @@ function SettingsPage() {
     void fetchHealth()
       .then(setHealth)
       .catch(() => setHealth(null));
+    void refreshCredits();
   }, []);
 
   const displayName = user?.user_metadata?.display_name || user?.displayName;
@@ -37,7 +56,7 @@ function SettingsPage() {
 
   return (
     <AppShell back title="Settings & Profile">
-      <div className="mb-4 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-border bg-card p-4">
+      <div className="tech-card mb-4 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl p-4">
         <span className="grid size-12 place-items-center rounded-full bg-primary/20 text-lg font-bold text-cyan">
           {name.charAt(0).toUpperCase()}
         </span>
@@ -50,26 +69,56 @@ function SettingsPage() {
         </span>
       </div>
 
+      {/* Free Chat & Analysis Credits Card */}
+      <div className="mb-4 grid grid-cols-2 gap-2">
+        <div className="tech-card flex items-center gap-2 rounded-2xl p-3 text-xs">
+          <InfinityIcon className="size-4.5 shrink-0 text-sky" />
+          <div>
+            <p className="font-semibold">Text Chats</p>
+            <p className="text-[11px] text-muted-foreground">Always Free</p>
+          </div>
+        </div>
+        <div className="tech-card flex items-center gap-2 rounded-2xl p-3 text-xs">
+          <Zap className="size-4.5 shrink-0 text-cyan" />
+          <div>
+            <p className="font-semibold text-cyan">
+              {s.analysisCreditsRemaining ?? s.analysisCreditsLimit}/{s.analysisCreditsLimit}
+            </p>
+            <p className="text-[11px] text-muted-foreground">Analysis Today</p>
+          </div>
+        </div>
+      </div>
+
       {/* Live Backend & AI Status Card */}
-      <div className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 text-xs">
+      <div className="tech-card mb-4 flex items-center gap-3 rounded-2xl p-3.5 text-xs">
         <Cpu className="size-5 shrink-0 text-cyan" />
         <div className="min-w-0">
           <p className="font-semibold text-foreground">
-            {health ? `FastAPI Connected · ${providerLabel(health.active_provider)}` : "Backend Offline"}
+            {health ? `Socratic v${health.version} · ${providerLabel(health.active_provider)}` : "Backend Offline"}
           </p>
           <p className="text-muted-foreground">
-            Auth: {authMode === "supabase" ? "Supabase Auth (RLS)" : "Local Student Mode (SQLite)"}
-            {health ? ` · Gemini ${health.gemini_configured ? "✓" : "–"} · Groq ${health.groq_configured ? "✓" : "–"} · OpenAI ${health.openai_configured ? "✓" : "–"}` : ""}
+            Auth: {authMode === "supabase" ? "Supabase Auth (RLS)" : "Local Student Mode"}
+            {health ? ` · Gemini ${health.gemini_configured ? "✓" : "–"} · Groq ${health.groq_configured ? "✓" : "–"}` : ""}
           </p>
         </div>
       </div>
+
+      {canInstall && !installed && (
+        <button
+          onClick={() => void install()}
+          className="glow mb-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground"
+        >
+          <Download className="size-4" />
+          Install Socratic AI Mobile App
+        </button>
+      )}
 
       {error && <p role="alert" className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
 
       <div className={group}>
         <Link to="/language" className={row}>
           <Globe className="size-4.5 text-cyan" />
-          <span>Language</span>
+          <span>Language (7 available)</span>
           <span className="flex items-center text-xs text-muted-foreground">
             {LANGS.find((l) => l.id === s.lang)?.label}
             <ChevronRight className="size-4" />
@@ -83,6 +132,13 @@ function SettingsPage() {
             <ChevronRight className="size-4" />
           </span>
         </Link>
+        <button className={row} onClick={() => setState({ autoRead: !s.autoRead })} role="switch" aria-checked={s.autoRead}>
+          <Volume2 className="size-4.5 text-cyan" />
+          <span>Auto Read Aloud</span>
+          <span className={`relative h-6 w-11 rounded-full transition ${s.autoRead ? "bg-primary" : "bg-muted"}`}>
+            <span className={`absolute top-0.5 size-5 rounded-full bg-foreground shadow transition-all ${s.autoRead ? "left-5.5" : "left-0.5"}`} />
+          </span>
+        </button>
         <button className={row} onClick={() => setState({ theme: s.theme === "dark" ? "light" : "dark" })} role="switch" aria-checked={s.theme === "dark"}>
           <Moon className="size-4.5 text-cyan" />
           <span>Dark theme</span>
@@ -165,7 +221,7 @@ function SettingsPage() {
       </div>
 
       <p className="mt-6 text-center text-xs text-muted-foreground">
-        Socratic AI v1.0 · Private per-student data isolation enabled.
+        Socratic AI v2.0 · Free chats, daily Analysis credits &amp; private student data.
       </p>
     </AppShell>
   );

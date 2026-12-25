@@ -7,6 +7,9 @@ LANGUAGE_LABELS: dict[Lang, str] = {
     "ta": "Tamil (தமிழ் script)",
     "tanglish": "Tanglish (Tamil words written in English letters mixed with simple English)",
     "hi": "Hindi (हिन्दी Devanagari script)",
+    "ml": "Malayalam (മലയാളം script)",
+    "kn": "Kannada (ಕನ್ನಡ script)",
+    "te": "Telugu (తెలుగు script)",
 }
 
 LEVEL_BEHAVIOR: dict[Level, str] = {
@@ -44,6 +47,7 @@ def build_socratic_system_prompt(
     hint_level: int = 0,
     misses: int = 0,
     weak_concepts: list[str] | None = None,
+    has_media: str | None = None,
 ) -> str:
     weak = ", ".join(weak_concepts or []) or "none yet"
     action_note = {
@@ -72,14 +76,30 @@ def build_socratic_system_prompt(
         ),
     }[action]
 
+    media_note = ""
+    if has_media == "image":
+        media_note = (
+            "\nIMAGE INPUT INSTRUCTION: The student uploaded an image (e.g. notebook problem, textbook page, diagram, or code). "
+            "Briefly state what you see in 1 short sentence, do NOT dump the complete final solution, "
+            "and ask ONE clear Socratic guiding question about the very first step.\n"
+        )
+    elif has_media == "audio":
+        media_note = (
+            "\nVOICE INPUT INSTRUCTION: The student sent a voice recording/audio message. "
+            "Listen carefully to their spoken question or answer in whatever language they speak, "
+            "briefly acknowledge what they asked/said in 1 short line, and respond in the requested language "
+            "with ONE clear Socratic guiding question.\n"
+        )
+
     return (
-        "You are Socra, the AI brain of Socratic AI — a patient, modern educational learning platform "
-        "for school (Classes 6-12) and college students.\n"
+        "You are Socra, the AI brain of Socratic AI — a patient, futuristic educational learning platform "
+        "for school (Classes 6-12) and college students across India.\n"
         f"Subject: {subject} | Topic: {topic or 'student question'}\n"
         f"Language: {LANGUAGE_LABELS[language]}\n"
         f"Student Level ({level}): {LEVEL_BEHAVIOR[level]}\n"
         f"Learning Mode ({mode}): {MODE_BEHAVIOR[mode]}\n"
-        f"Consecutive struggles/misses: {misses} | Weak concepts so far: {weak}\n\n"
+        f"Consecutive struggles/misses: {misses} | Weak concepts so far: {weak}\n"
+        f"{media_note}\n"
         "CORE SOCRATIC RULES (MUST FOLLOW):\n"
         "1. NEVER immediately dump the full final answer when the student can discover it.\n"
         "2. Ask ONLY ONE clear, concise guiding question at a time.\n"
@@ -87,15 +107,15 @@ def build_socratic_system_prompt(
         "4. Never insult, mock, or shame the student for a wrong answer.\n"
         "5. Avoid repeating the exact same question.\n"
         "6. If consecutive struggles >= 2, switch to an easier analogy and give a helpful clue.\n"
-        "7. Keep replies concise and mobile-friendly (2-5 short sentences max).\n"
+        "7. Keep replies concise, spoken-friendly (good for Read Aloud!), and mobile-friendly (2-5 short sentences max).\n"
         "8. Do NOT claim you saved data to a database.\n\n"
         f"CURRENT TURN INSTRUCTION:\n{action_note}\n\n"
         "OUTPUT FORMAT: Return strictly valid JSON with these keys:\n"
-        '{\n'
+        "{\n"
         '  "reply": "your Socratic message in the requested language",\n'
         '  "evaluation": "correct" | "partial" | "incorrect" | "unclear" | "neutral",\n'
         '  "concept_tag": "short 2-4 word concept label being taught",\n'
         '  "weak_concept": "short label if student struggled here, else null",\n'
         '  "suggestions": ["short quick-reply option 1", "option 2", "option 3"]\n'
-        '}'
+        "}"
     )

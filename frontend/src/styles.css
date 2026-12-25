@@ -226,8 +226,36 @@
   animation: pulse-ring 2.2s ease-out infinite;
 }
 
+@utility tech-card {
+  background:
+    linear-gradient(145deg, color-mix(in oklab, var(--sky) 6%, var(--card)), var(--card) 55%);
+  border: 1px solid color-mix(in oklab, var(--sky) 20%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--sky) 12%, transparent);
+}
+
+@utility hud-pill {
+  border: 1px solid color-mix(in oklab, var(--sky) 24%, transparent);
+  background: color-mix(in oklab, var(--navy) 82%, var(--primary) 12%);
+}
+
+@keyframes waveform-pulse {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@utility waveform-bar {
+  animation: waveform-pulse 0.85s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pulse-ring {
+  .pulse-ring,
+  .waveform-bar {
     animation: none;
   }
 }

@@ -8,7 +8,7 @@ from typing import Any
 import httpx
 
 from app.config import Settings
-from app.schemas import ChatMessageIn, Evaluation, Lang, Level, Mode, TutorAction
+from app.schemas import ChatMessageIn, Evaluation, Lang, Level, MediaAttachment, Mode, TutorAction
 
 
 @dataclass
@@ -85,6 +85,7 @@ async def call_gemini(
     system_prompt: str,
     history: list[ChatMessageIn],
     user_text: str,
+    media: MediaAttachment | None = None,
 ) -> AIOutput:
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
@@ -97,17 +98,27 @@ async def call_gemini(
         }
         for msg in history[-12:]
     ]
-    contents.append({"role": "user", "parts": [{"text": user_text}]})
+    user_parts: list[dict[str, Any]] = [{"text": user_text or ("Please analyze this uploaded " + media.kind + " and guide me step by step." if media else "")}]
+    if media is not None:
+        user_parts.append(
+            {
+                "inlineData": {
+                    "mimeType": media.mime_type,
+                    "data": media.data_base64,
+                }
+            }
+        )
+    contents.append({"role": "user", "parts": user_parts})
     payload = {
         "system_instruction": {"parts": [{"text": system_prompt}]},
         "contents": contents,
         "generationConfig": {
             "temperature": 0.55,
-            "maxOutputTokens": 700,
+            "maxOutputTokens": 750,
             "responseMimeType": "application/json",
         },
     }
-    async with httpx.AsyncClient(timeout=25.0) as client:
+    async with httpx.AsyncClient(timeout=35.0) as client:
         res = await client.post(url, params={"key": settings.gemini_api_key}, json=payload)
         res.raise_for_status()
         body = res.json()
@@ -544,8 +555,47 @@ def _phrases(lang: Lang) -> dict[str, str]:
             "start": "सीधे जवाब की जगह, इसे कदम-दर-कदम खोजते हैं।",
             "check": "चलिए समझ की जाँच करें:",
         },
+        "ml": {
+            "correct": "വളരെ ശരി! നല്ല ചിന്ത.",
+            "partial": "നിങ്ങൾ ശരിയായ ദിശയിലാണ്!",
+            "incorrect": "നല്ല ശ്രമം! നമുക്കിത് കൂടുതൽ ലളിതമായി നോക്കാം.",
+            "hint1": "സൂചന 1/3:",
+            "hint2": "സൂചന 2/3 (വ്യക്തമായ വഴി):",
+            "hint3": "സൂചന 3/3 (ലളിതമായ വിശദീകരണം):",
+            "explain": "നമുക്കിത് ലളിതമായി മനസ്സിലാക്കാം:",
+            "dontknow": "സാരമില്ല — ചെറിയൊരു പടിയായി മുന്നോട്ട് പോകാം.",
+            "next": "അടുത്ത ചോദ്യം:",
+            "start": "നേരിട്ടുള്ള ഉത്തരത്തിന് പകരം, നമുക്ക് പടിപടിയായി കണ്ടെത്താം.",
+            "check": "മനസ്സിലായോ എന്ന് പരിശോധിക്കാം:",
+        },
+        "kn": {
+            "correct": "ತುಂಬಾ ಸರಿ! ಉತ್ತಮ ಆಲೋಚನೆ.",
+            "partial": "ನೀವು ಸರಿಯಾದ ದಾರಿಯಲ್ಲಿದ್ದೀರಿ!",
+            "incorrect": "ಒಳ್ಳೆಯ ಪ್ರಯತ್ನ! ಇದನ್ನು ಇನ್ನೂ ಸರಳವಾಗಿ ನೋಡೋಣ.",
+            "hint1": "ಸುಳಿವು 1/3:",
+            "hint2": "ಸುಳಿವು 2/3 (ಸ್ಪಷ್ಟ ಸುಳಿವು):",
+            "hint3": "ಸುಳಿವು 3/3 (ಸರಳ ವಿವರಣೆ):",
+            "explain": "ಇದನ್ನು ಸರಳವಾಗಿ ಅರ್ಥಮಾಡಿಕೊಳ್ಳೋಣ:",
+            "dontknow": "ಪರವಾಗಿಲ್ಲ — ಒಂದು ಚಿಕ್ಕ ಹೆಜ್ಜೆ ಇಡೋಣ.",
+            "next": "ಮುಂದಿನ ಪ್ರಶ್ನೆ:",
+            "start": "ನೇರ ಉತ್ತರದ ಬದಲು, ಹಂತ ಹಂತವಾಗಿ ಕಂಡುಹಿಡಿಯೋಣ.",
+            "check": "ನಿಮ್ಮ ತಿಳುವಳಿಕೆಯನ್ನು ಪರೀಕ್ಷಿಸೋಣ:",
+        },
+        "te": {
+            "correct": "చాలా సరైనది! మంచి ఆలోచన.",
+            "partial": "మీరు సరైన దిశలో ఉన్నారు!",
+            "incorrect": "మంచి ప్రయత్నం! దీన్ని మరింత సులభంగా చూద్దాం.",
+            "hint1": "సూచన 1/3:",
+            "hint2": "సూచన 2/3 (స్పష్టమైన సూచన):",
+            "hint3": "సూచన 3/3 (సరళమైన వివరణ):",
+            "explain": "దీన్ని సులభంగా అర్థం చేసుకుందాం:",
+            "dontknow": "పర్వాలేదు — ఒక చిన్న అడుగు ముందుకు వేద్దాం.",
+            "next": "తదుపరి ప్రశ్న:",
+            "start": "నేరుగా సమాధానం చెప్పకుండా, దశలవారీగా కనుగొందాం.",
+            "check": "మీ అవగాహనను తనిఖీ చేద్దాం:",
+        },
     }
-    return table[lang]
+    return table.get(lang, table["en"])
 
 
 def _is_dont_know(text: str) -> bool:
@@ -756,7 +806,10 @@ def local_socratic_fallback(
                 "ta": f"{p['start']} **{clean_topic}** என்று கேட்டதும் முதலில் உங்கள் மனதில் என்ன வருகிறது?",
                 "tanglish": f"{p['start']} **{clean_topic}** nu sonna udane unga mind-la first enna varuthu?",
                 "hi": f"{p['start']} **{clean_topic}** सुनते ही आपके मन में सबसे पहले क्या आता है?",
-            }[language]
+                "ml": f"{p['start']} **{clean_topic}** എന്ന് കേൾക്കുമ്പോൾ ആദ്യം മനസ്സിൽ എന്താണ് വരുന്നത്?",
+                "kn": f"{p['start']} **{clean_topic}** ಎಂದು ಕೇಳಿದ ತಕ್ಷಣ ನಿಮ್ಮ ಮನಸ್ಸಿಗೆ ಮೊದಲು ಏನು ಬರುತ್ತದೆ?",
+                "te": f"{p['start']} **{clean_topic}** అనగానే మీ మనసులో మొదట ఏమి వస్తుంది?",
+            }.get(language, f"{p['start']} In your own words, what comes to mind first when you hear **{clean_topic}**?")
             reply = f"{opening}{level_tip}"
         return AIOutput(
             reply=reply,
@@ -863,6 +916,7 @@ async def generate_socratic_turn(
     hint_level: int,
     misses: int,
     is_start: bool = False,
+    media: MediaAttachment | None = None,
 ) -> AIOutput:
     primary = settings.active_provider
     chain: list[str] = []
@@ -870,6 +924,9 @@ async def generate_socratic_turn(
         chain.append(primary)
         for alt in ("gemini", "groq", "openai"):
             if alt == primary:
+                continue
+            if media is not None and alt != "gemini":
+                # Only Gemini natively handles inline image/audio attachments in this pipeline
                 continue
             if alt == "gemini" and settings.gemini_configured:
                 chain.append(alt)
@@ -881,13 +938,27 @@ async def generate_socratic_turn(
     for candidate in chain:
         try:
             if candidate == "gemini":
-                return await call_gemini(settings, system_prompt, history, user_text)
+                return await call_gemini(settings, system_prompt, history, user_text, media=media)
             if candidate == "groq":
                 return await call_groq(settings, system_prompt, history, user_text)
             if candidate == "openai":
                 return await call_openai(settings, system_prompt, history, user_text)
         except Exception:
             continue
+
+    if media is not None:
+        return AIOutput(
+            reply=(
+                f"I received your {media.kind} attachment ({media.filename or media.mime_type})! "
+                "Live Gemini Vision/Audio analysis is temporarily unavailable right now — tell me in one short line what part you want help with, and I'll guide you step by step."
+            ),
+            evaluation="neutral",
+            concept_tag="Media Doubt",
+            weak_concept=None,
+            suggestions=["Explain the first step", "Give me a hint", "Check my understanding"],
+            provider="local_fallback",
+            model="socratic-pedagogy-v1",
+        )
 
     return local_socratic_fallback(
         question=question,
