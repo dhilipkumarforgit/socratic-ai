@@ -458,11 +458,17 @@ function Chat() {
       setSpeakingIdx(null);
       return;
     }
+    setErrorMsg("");
     setSpeakingIdx(idx);
-    const ok = speakText(text, getState().lang, () => setSpeakingIdx(null));
+    const ok = speakText(
+      text,
+      getState().lang,
+      () => setSpeakingIdx(null),
+      (msg) => setErrorMsg(msg),
+    );
     if (!ok) {
       setSpeakingIdx(null);
-      setErrorMsg("Read Aloud is not supported on this browser.");
+      setErrorMsg("Read Aloud is not supported on this device/browser.");
     }
   };
 

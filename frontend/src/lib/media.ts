@@ -1,4 +1,6 @@
 // Client-side media utilities: image compression, audio file encoding & speech synthesis (Read Aloud).
+import { Capacitor } from "@capacitor/core";
+import { TextToSpeech, QueueStrategy } from "@capacitor-community/text-to-speech";
 import type { MediaAttachment } from "./api";
 import { speechLocale } from "./i18n";
 import type { Lang } from "./store";
@@ -108,12 +110,30 @@ export function cleanTextForSpeech(text: string): string {
     .trim();
 }
 
+let speakToken = 0;
+
+function isNativeTTS(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
 export function isSpeechSupported(): boolean {
+  if (isNativeTTS()) return true;
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
 export function stopSpeaking(): void {
-  if (!isSpeechSupported()) return;
+  speakToken += 1;
+  if (isNativeTTS()) {
+    void TextToSpeech.stop().catch(() => {
+      /* ignore when idle */
+    });
+    return;
+  }
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   try {
     window.speechSynthesis.cancel();
   } catch {
@@ -121,12 +141,61 @@ export function stopSpeaking(): void {
   }
 }
 
-export function speakText(text: string, lang: Lang, onEnd?: () => void): boolean {
-  if (!isSpeechSupported()) return false;
+export function speakText(
+  text: string,
+  lang: Lang,
+  onEnd?: () => void,
+  onError?: (message: string) => void,
+): boolean {
+  const cleaned = cleanTextForSpeech(text);
+  if (!cleaned) return false;
+  const targetLocale = speechLocale(lang);
+
+  if (isNativeTTS()) {
+    const token = ++speakToken;
+    const runNative = async () => {
+      try {
+        await TextToSpeech.stop().catch(() => {});
+        if (token !== speakToken) return;
+        await TextToSpeech.speak({
+          text: cleaned,
+          lang: targetLocale,
+          rate: 0.96,
+          pitch: 1.0,
+          volume: 1.0,
+          queueStrategy: QueueStrategy.Flush,
+        });
+      } catch {
+        if (token !== speakToken) return;
+        if (targetLocale !== "en-IN") {
+          try {
+            await TextToSpeech.speak({
+              text: cleaned,
+              lang: "en-IN",
+              rate: 0.96,
+              pitch: 1.0,
+              volume: 1.0,
+              queueStrategy: QueueStrategy.Flush,
+            });
+            return;
+          } catch {
+            /* fall through to error handler */
+          }
+        }
+        onError?.("Voice engine unavailable. Please check Google Speech Services in Android Settings.");
+      } finally {
+        if (token === speakToken) onEnd?.();
+      }
+    };
+    void runNative();
+    return true;
+  }
+
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
   try {
+    const token = ++speakToken;
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(cleanTextForSpeech(text));
-    const targetLocale = speechLocale(lang);
+    const utter = new SpeechSynthesisUtterance(cleaned);
     utter.lang = targetLocale;
     utter.rate = 0.96;
     utter.pitch = 1.0;
@@ -136,10 +205,11 @@ export function speakText(text: string, lang: Lang, onEnd?: () => void): boolean
     const prefix = voices.find((v) => v.lang.toLowerCase().startsWith(targetLocale.slice(0, 2).toLowerCase()));
     if (exact || prefix) utter.voice = exact ?? prefix ?? null;
 
-    if (onEnd) {
-      utter.onend = onEnd;
-      utter.onerror = onEnd;
-    }
+    const finish = () => {
+      if (token === speakToken) onEnd?.();
+    };
+    utter.onend = finish;
+    utter.onerror = finish;
     window.speechSynthesis.speak(utter);
     return true;
   } catch {
