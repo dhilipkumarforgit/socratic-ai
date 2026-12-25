@@ -10,6 +10,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 
+def _normalize_supabase_url(raw: str) -> str:
+    val = raw.strip().strip('"').strip("'").rstrip("/")
+    if not val:
+        return ""
+    val = val.replace("nxjgracsnhpdmuvyqvlm", "nxjgracsmhpdmuvyqvlm")
+    if not val.startswith(("http://", "https://")):
+        if "." not in val and "/" not in val:
+            val = f"{val}.supabase.co"
+        val = f"https://{val}"
+    return val
+
+
 @dataclass(frozen=True)
 class Settings:
     ai_provider: str = os.getenv("AI_PROVIDER", "auto").strip().lower()
@@ -23,7 +35,7 @@ class Settings:
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "").strip()
     openai_model: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini"
     # Supabase Auth & Postgres
-    supabase_url: str = os.getenv("SUPABASE_URL", "").strip().strip('"').strip("'").rstrip("/").replace("nxjgracsnhpdmuvyqvlm.supabase.co", "nxjgracsmhpdmuvyqvlm.supabase.co")
+    supabase_url: str = _normalize_supabase_url(os.getenv("SUPABASE_URL", ""))
     supabase_anon_key: str = os.getenv("SUPABASE_ANON_KEY", "").strip().strip('"').strip("'")
     # Local SQLite fallback DB (used when Supabase is not configured)
     local_db_path: str = os.getenv("LOCAL_DB_PATH", str(BASE_DIR / "data" / "socratic_local.db"))
