@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           completed: boolean
           created_at: string
+          hints_used: number
           id: string
           messages: NonNullable<Json>
           mode: string
@@ -25,13 +26,16 @@ export type Database = {
           subject: string
           topic: string
           tutor_state: Json | null
+          understanding_score: number
           updated_at: string
           user_id: string
+          weak_concepts: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
           completed?: boolean
           created_at?: string
+          hints_used?: number
           id?: string
           messages?: NonNullable<Json>
           mode?: string
@@ -39,12 +43,15 @@ export type Database = {
           subject?: string
           topic: string
           tutor_state?: Json | null
+          understanding_score?: number
           updated_at?: string
           user_id: string
+          weak_concepts?: NonNullable<Json>
         }
         Update: {
           completed?: boolean
           created_at?: string
+          hints_used?: number
           id?: string
           messages?: NonNullable<Json>
           mode?: string
@@ -52,8 +59,10 @@ export type Database = {
           subject?: string
           topic?: string
           tutor_state?: Json | null
+          understanding_score?: number
           updated_at?: string
           user_id?: string
+          weak_concepts?: NonNullable<Json>
         }
         Relationships: []
       }

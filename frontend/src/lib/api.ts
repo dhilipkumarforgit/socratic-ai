@@ -1,6 +1,7 @@
 // Typed API client for the Socratic AI FastAPI backend.
-// Uses VITE_API_URL when deployed standalone (e.g. Capacitor Android),
+// Uses VITE_API_URL when deployed standalone (e.g. Vercel / Capacitor Android),
 // or falls back to the Vite dev proxy `/backend` -> http://127.0.0.1:8000.
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 
 export type Lang = "en" | "ta" | "tanglish" | "hi";
 export type Level = "beginner" | "intermediate" | "advanced";
@@ -102,10 +103,22 @@ export function setStoredToken(token: string | null) {
   }
 }
 
+async function resolveActiveToken(): Promise<string | null> {
+  if (isSupabaseConfigured()) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.access_token) return data.session.access_token;
+    } catch {
+      /* fall through to local token */
+    }
+  }
+  return getStoredToken();
+}
+
 async function apiFetch<T>(path: string, init: RequestInit = {}, token?: string | null): Promise<T> {
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type") && init.body) headers.set("Content-Type", "application/json");
-  const authToken = token !== undefined ? token : getStoredToken();
+  const authToken = token !== undefined ? token : await resolveActiveToken();
   if (authToken) headers.set("Authorization", `Bearer ${authToken}`);
 
   const res = await fetch(`${getApiBase()}${path}`, { ...init, headers });

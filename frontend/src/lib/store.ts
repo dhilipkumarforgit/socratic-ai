@@ -158,7 +158,7 @@ export async function initUser(userId: string, displayName: string | null) {
     supabase.from("profiles").select("lang, level, theme").eq("user_id", userId).maybeSingle(),
     supabase
       .from("learning_sessions")
-      .select("id, topic, subject, question, mode, completed, updated_at")
+      .select("id, topic, subject, question, mode, completed, hints_used, understanding_score, weak_concepts, updated_at")
       .eq("user_id", userId)
       .order("updated_at", { ascending: false })
       .limit(100),
@@ -186,6 +186,9 @@ export async function initUser(userId: string, displayName: string | null) {
     question: r.question,
     mode: oneOf(r.mode, MODE_IDS, "learn"),
     completed: r.completed,
+    hintsUsed: Number(r.hints_used ?? 0),
+    understandingScore: Number(r.understanding_score ?? 0),
+    weakConcepts: Array.isArray(r.weak_concepts) ? (r.weak_concepts as string[]) : [],
     date: Date.parse(r.updated_at),
   }));
   patch({ ...prefs, ready: true, sessions, ...computeAggregates(sessions) });
@@ -265,6 +268,9 @@ export function saveSession(
       question: s.question,
       mode: s.mode,
       completed: s.completed,
+      hints_used: s.hintsUsed ?? 0,
+      understanding_score: s.understandingScore ?? 0,
+      weak_concepts: (s.weakConcepts ?? []) as NonNullable<Json>,
       messages: messages as unknown as NonNullable<Json>,
       tutor_state: tutorState as unknown as Json,
       updated_at: new Date(now).toISOString(),
