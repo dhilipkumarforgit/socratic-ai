@@ -39,7 +39,23 @@ export function AppShell({
       {(title || back) && (
         <header className="sticky top-0 z-10 grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-border bg-background/85 px-4 py-3 backdrop-blur">
           {back ? (
-            <button aria-label="Back" onClick={() => router.history.back()} className="grid size-10 place-items-center rounded-full hover:bg-muted">
+            <button
+              aria-label="Back"
+              onClick={() => {
+                const before = router.state.location.pathname;
+                if (router.history.canGoBack()) {
+                  router.history.back();
+                  window.setTimeout(() => {
+                    if (router.state.location.pathname === before) {
+                      void navigate({ to: "/dashboard" });
+                    }
+                  }, 80);
+                } else {
+                  void navigate({ to: "/dashboard" });
+                }
+              }}
+              className="grid size-10 place-items-center rounded-full hover:bg-muted"
+            >
               <ArrowLeft className="size-5" />
             </button>
           ) : (

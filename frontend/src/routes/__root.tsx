@@ -8,7 +8,10 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
+import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
 import { useEffect, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/integrations/auth/supabase-auth";
 import { registerPwa } from "@/lib/pwa";
@@ -130,11 +133,61 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+const ROOT_EXIT_PATHS = new Set(["/", "/welcome", "/login", "/dashboard"]);
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
   useEffect(() => {
     registerPwa();
   }, []);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let lastBackAt = 0;
+    let disposed = false;
+    let removeFn: (() => void) | undefined;
+
+    void App.addListener("backButton", () => {
+      const raw = router.state.location.pathname || "/";
+      const normalized = raw.length > 1 && raw.endsWith("/") ? raw.slice(0, -1) : raw;
+
+      if (ROOT_EXIT_PATHS.has(normalized)) {
+        const now = Date.now();
+        if (now - lastBackAt < 2000) {
+          void App.exitApp();
+        } else {
+          lastBackAt = now;
+          toast("Press back again to exit", { duration: 1800 });
+        }
+        return;
+      }
+
+      if (router.history.canGoBack()) {
+        router.history.back();
+        window.setTimeout(() => {
+          const after = router.state.location.pathname || "/";
+          const afterNorm = after.length > 1 && after.endsWith("/") ? after.slice(0, -1) : after;
+          if (afterNorm === normalized) {
+            void router.navigate({ to: "/dashboard" });
+          }
+        }, 80);
+      } else {
+        void router.navigate({ to: "/dashboard" });
+      }
+    }).then((handle) => {
+      if (disposed) {
+        void handle.remove();
+      } else {
+        removeFn = () => void handle.remove();
+      }
+    });
+
+    return () => {
+      disposed = true;
+      removeFn?.();
+    };
+  }, [router]);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -68,31 +68,28 @@ jobs:
 
       - name: Prepare APK artifact
         run: |
-          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk SocraticAI-v2.1.apk
-          ls -lh SocraticAI-v2.1.apk
+          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk SocraticAI-v2.1.1.apk
+          ls -lh SocraticAI-v2.1.1.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SocraticAI-v2.1-APK
-          path: SocraticAI-v2.1.apk
+          name: SocraticAI-v2.1.1-APK
+          path: SocraticAI-v2.1.1.apk
           retention-days: 30
 
       - name: Publish APK Release for direct phone download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1-android
-          name: Socratic AI v2.1 — Android App (.apk)
+          tag_name: v2.1.1-android
+          name: Socratic AI v2.1.1 — Android App (.apk)
           body: |
-            Installable Android APK for **Socratic AI v2.1**!
-            - **NEW Free Chat Block:** Playful, lighthearted friendly-banter chat mode (100% Free, `0` credits!)
-            - **NEW Multi-line Composer:** Auto-growing text box expands smoothly line by line as you type
-            - **NEW UI Polish:** Sleeker glowing composer shell, Free Chat hero card, and refined dark robotics theme
-            - **Creator Memory:** Proudly created by **Dhilip Kumar, the average college student**
-            - Includes native Android Read Aloud (TTS), Camera/Image doubts, Live Mic & Voice upload, and 7 Indian languages
+            Installable Android APK for **Socratic AI v2.1.1**!
+            - **FIX:** Android system back button/gesture now properly navigates back to the previous screen / Dashboard instead of exiting the app (with double-back to exit on root screens)
+            - Includes playful **Free Chat** block (`0` credits), auto-growing multi-line composer, UI polish, Creator memory (**Dhilip Kumar, the average college student**), native Android Read Aloud (TTS), Camera/Image doubts, Live Mic & Voice upload, and 7 Indian languages
 
-            Download **`SocraticAI-v2.1.apk`** below on your Android phone and tap to update/install.
-          files: SocraticAI-v2.1.apk
+            Download **`SocraticAI-v2.1.1.apk`** below on your Android phone and tap to update/install.
+          files: SocraticAI-v2.1.1.apk
           make_latest: "true"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
