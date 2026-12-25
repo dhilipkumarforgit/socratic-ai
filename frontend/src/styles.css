@@ -253,6 +253,39 @@
   animation: waveform-pulse 0.85s ease-in-out infinite;
 }
 
+@utility free-chat-card {
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in oklab, var(--sky) 18%, transparent), transparent 55%),
+    linear-gradient(145deg, color-mix(in oklab, var(--primary) 22%, var(--card)), var(--navy) 78%);
+  border: 1px solid color-mix(in oklab, var(--sky) 42%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--sky) 22%, transparent),
+    0 12px 30px -16px color-mix(in oklab, var(--sky) 45%, transparent);
+}
+
+@utility free-badge {
+  border: 1px solid color-mix(in oklab, var(--sky) 45%, transparent);
+  background: color-mix(in oklab, var(--sky) 16%, transparent);
+  color: var(--cyan);
+}
+
+@utility composer-shell {
+  background:
+    linear-gradient(160deg, color-mix(in oklab, var(--sky) 5%, var(--card)), var(--card) 60%);
+  border: 1px solid color-mix(in oklab, var(--sky) 26%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--sky) 10%, transparent),
+    0 8px 24px -14px color-mix(in oklab, var(--navy) 85%, transparent);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.composer-shell:focus-within {
+  border-color: color-mix(in oklab, var(--sky) 65%, transparent);
+  box-shadow:
+    0 0 0 2px color-mix(in oklab, var(--sky) 18%, transparent),
+    0 10px 28px -14px color-mix(in oklab, var(--primary) 65%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pulse-ring,
   .waveform-bar {

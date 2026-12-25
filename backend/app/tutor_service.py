@@ -31,17 +31,21 @@ async def start_tutor_session(
         if (req.media and req.media.kind == "image")
         else ("Please listen to my voice message and guide me step by step." if req.media else "Core Concept")
     )
-    curr = None if req.media else _find_curriculum(effective_question, "")
-    subject = curr["subject"] if curr else (
-        "Visual Doubt" if (req.media and req.media.kind == "image" and not req.question.strip())
-        else ("Voice Doubt" if (req.media and req.media.kind == "audio" and not req.question.strip())
-              else detect_subject(effective_question))
+    curr = None if (req.media or req.mode == "free") else _find_curriculum(effective_question, "")
+    subject = "Free Chat" if req.mode == "free" else (
+        curr["subject"] if curr else (
+            "Visual Doubt" if (req.media and req.media.kind == "image" and not req.question.strip())
+            else ("Voice Doubt" if (req.media and req.media.kind == "audio" and not req.question.strip())
+                  else detect_subject(effective_question))
+        )
     )
-    topic = curr["topic"] if curr else (
-        (req.media.filename or "Image Doubt").rsplit(".", 1)[0][:60]
-        if (req.media and req.media.kind == "image" and not req.question.strip())
-        else ("Voice Question" if (req.media and req.media.kind == "audio" and not req.question.strip())
-              else extract_topic(effective_question))
+    topic = "Casual Chat" if req.mode == "free" else (
+        curr["topic"] if curr else (
+            (req.media.filename or "Image Doubt").rsplit(".", 1)[0][:60]
+            if (req.media and req.media.kind == "image" and not req.question.strip())
+            else ("Voice Question" if (req.media and req.media.kind == "audio" and not req.question.strip())
+                  else extract_topic(effective_question))
+        )
     )
     system_prompt = build_socratic_system_prompt(
         subject=subject,
@@ -72,8 +76,8 @@ async def start_tutor_session(
         is_start=True,
         media=req.media,
     )
-    kind = "explain" if req.mode == "explain" else ("hint" if req.mode == "hint" else "question")
-    covered = [out.concept_tag] if out.concept_tag else []
+    kind = "chat" if req.mode == "free" else ("explain" if req.mode == "explain" else ("hint" if req.mode == "hint" else "question"))
+    covered = [] if req.mode == "free" else ([out.concept_tag] if out.concept_tag else [])
     return TutorResponse(
         session_id=session_id,
         topic=topic,
@@ -86,7 +90,7 @@ async def start_tutor_session(
         misses=0,
         streak=0,
         step_idx=0,
-        understanding_score=50,
+        understanding_score=100 if req.mode == "free" else 50,
         concepts_covered=covered,
         weak_concepts=[],
         suggestions=out.suggestions,
@@ -229,12 +233,16 @@ async def handle_tutor_message(
         media=req.media,
     )
 
-    if out.concept_tag and out.concept_tag not in covered:
-        covered.append(out.concept_tag)
-    if out.weak_concept and out.weak_concept not in weak:
-        weak.append(out.weak_concept)
+    if req.mode != "free":
+        if out.concept_tag and out.concept_tag not in covered:
+            covered.append(out.concept_tag)
+        if out.weak_concept and out.weak_concept not in weak:
+            weak.append(out.weak_concept)
 
-    if req.action == "hint":
+    if req.mode == "free":
+        step_idx += 1
+        kind = "chat"
+    elif req.action == "hint":
         hint_level = min(hint_level + 1, 3)
         hints_used += 1
         score = max(15, score - 2)

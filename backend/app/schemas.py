@@ -5,17 +5,17 @@ from pydantic import BaseModel, EmailStr, Field
 
 Lang = Literal["en", "ta", "tanglish", "hi", "ml", "kn", "te"]
 Level = Literal["beginner", "intermediate", "advanced"]
-Mode = Literal["learn", "practice", "hint", "revision", "explain"]
+Mode = Literal["learn", "practice", "hint", "revision", "explain", "free"]
 Theme = Literal["light", "dark"]
 TutorAction = Literal["answer", "hint", "explain", "check_understanding", "end"]
-MsgKind = Literal["question", "hint", "explain", "feedback", "check", "summary"]
+MsgKind = Literal["question", "hint", "explain", "feedback", "check", "summary", "chat"]
 Evaluation = Literal["correct", "partial", "incorrect", "unclear", "neutral"]
 
 
 class HealthResponse(BaseModel):
     status: str = "ok"
     app: str = "Socratic AI Backend"
-    version: str = "2.0.0"
+    version: str = "2.1.0"
     active_provider: str
     gemini_configured: bool
     groq_configured: bool = False

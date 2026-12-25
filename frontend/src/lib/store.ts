@@ -80,7 +80,7 @@ const oneOf = <T extends string>(v: unknown, all: readonly T[], fallback: T): T 
 const LANG_IDS = ["en", "ta", "tanglish", "hi", "ml", "kn", "te"] as const;
 const SUPABASE_LEGACY_LANGS = ["en", "ta", "tanglish", "hi"] as const;
 const LEVEL_IDS = ["beginner", "intermediate", "advanced"] as const;
-const MODE_IDS = ["learn", "practice", "hint", "revision", "explain"] as const;
+const MODE_IDS = ["learn", "practice", "hint", "revision", "explain", "free"] as const;
 const THEME_IDS = ["light", "dark"] as const;
 
 function computeAggregates(sessions: Session[]) {
@@ -232,7 +232,7 @@ export async function initUser(userId: string, displayName: string | null) {
     topic: r.topic,
     subject: r.subject,
     question: r.question,
-    mode: oneOf(r.mode, MODE_IDS, "learn"),
+    mode: r.subject === "Free Chat" ? "free" : oneOf(r.mode, MODE_IDS, "learn"),
     completed: r.completed,
     hintsUsed: Number(r.hints_used ?? 0),
     understandingScore: Number(r.understanding_score ?? 0),
@@ -328,13 +328,14 @@ export function saveSession(
       }
       return;
     }
+    const dbMode = s.mode === "free" ? "learn" : s.mode;
     const { error } = await supabase.from("learning_sessions").upsert({
       id: s.id,
       user_id: userId,
       topic: s.topic,
       subject: s.subject,
       question: s.question,
-      mode: s.mode,
+      mode: dbMode,
       completed: s.completed,
       hints_used: s.hintsUsed ?? 0,
       understanding_score: s.understandingScore ?? 0,
@@ -368,12 +369,14 @@ export async function loadSession(id: string) {
     .eq("id", id)
     .maybeSingle();
   if (error || !data) return null;
+  const rawState = data.tutor_state as unknown as Record<string, unknown> | null;
+  const resolvedMode: Mode = rawState?.["mode"] === "free" ? "free" : oneOf(data.mode, MODE_IDS, "learn");
   return {
     id: data.id,
     question: data.question,
-    mode: oneOf(data.mode, MODE_IDS, "learn"),
+    mode: resolvedMode,
     messages: data.messages as unknown as ApiTutorMessage[],
-    tutorState: data.tutor_state as unknown as Record<string, unknown> | null,
+    tutorState: rawState,
   };
 }
 

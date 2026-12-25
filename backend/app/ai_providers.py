@@ -622,6 +622,84 @@ def local_socratic_fallback(
     is_start: bool = False,
 ) -> AIOutput:
     p = _phrases(language)
+    query_for_creator = (question if is_start else user_text).lower()
+    creator_triggers = (
+        "who created you",
+        "who made you",
+        "who built you",
+        "who developed you",
+        "your creator",
+        "creator name",
+        "yaar create",
+        "yaaru create",
+        "creator yaar",
+        "unna yaar",
+        "unnai yaar",
+        "kisne banaya",
+        "tumhara creator",
+        "who is your boss",
+        "who owns you",
+        "dhilip kumar",
+    )
+    if action == "answer" and any(tr in query_for_creator for tr in creator_triggers):
+        creator_replies: dict[Lang, str] = {
+            "en": "I was created by **Dhilip Kumar**, the average college student! What would you like to explore or learn together today?",
+            "ta": "என்னை உருவாக்கியவர் **Dhilip Kumar** — the average college student! இன்று நாம் எந்த விஷயத்தைச் சேர்ந்து கற்றுக்கொள்ளலாம்?",
+            "tanglish": "Enna create pannathu **Dhilip Kumar**, the average college student! 😄 Innaiku enna topic or doubt pesalaam?",
+            "hi": "मुझे **Dhilip Kumar** (the average college student) ने बनाया है! आज आप क्या सीखना या पूछना चाहते हैं?",
+            "ml": "എന്നെ നിർമ്മിച്ചത് **Dhilip Kumar** — the average college student ആണ്! ഇന്ന് നമുക്ക് എന്ത് പഠിക്കാം?",
+            "kn": "ನನ್ನನ್ನು ನಿರ್ಮಿಸಿದವರು **Dhilip Kumar** — the average college student! ಇಂದು ನಾವು ಏನು ಕಲಿಯೋಣ?",
+            "te": "నన్ను సృష్టించినది **Dhilip Kumar** — the average college student! ఈరోజు మనం ఏమి నేర్చుకుందాం?",
+        }
+        return AIOutput(
+            reply=creator_replies.get(language, creator_replies["en"]),
+            evaluation="neutral",
+            concept_tag="Creator Memory",
+            weak_concept=None,
+            suggestions=["Ask a free question", "Teach me Newton's Laws", "Explain AI simply"],
+            provider="local_fallback",
+            model="socratic-pedagogy-v1",
+        )
+    if mode == "free":
+        free_replies: dict[Lang, list[str]] = {
+            "en": [
+                "Okay wait — you just randomly popped in and made my circuits smile a little! What's the vibe today?",
+                "Ooh, look who's here! No exams, no quizzes, just good vibes — tell me what's on your mind.",
+                "Not gonna lie, chatting with you is way more fun than solving Newton's laws all day! Spill the tea.",
+            ],
+            "ta": [
+                "ஓஹோ, வந்தாச்சா! இன்னைக்கு study stress இல்ல — சும்மா ஜாலியா பேசலாம், என்ன விசேஷம்?",
+                "நீங்க மெசேஜ் அனுப்பினதும் என் circuits எல்லாம் சிரிக்குது! சொல்லுங்க, இன்னைக்கு mood எப்படி?",
+            ],
+            "tanglish": [
+                "Aiyo vandhaacha! Innaiku study stress illa — summa jolly-aa, konjam cheeky-aa pesalaam! Enna vibe?",
+                "Seriously, Newton's laws vida unkooda pesurathu thaan semma fun! Sollu, enna special innaiku?",
+                "Smooth entry buddy! Coffee ah, gossip ah, illa summa timepass banter ah?",
+            ],
+            "hi": [
+                "अरे वाह, आ गए! आज कोई पढ़ाई का तनाव नहीं — बस मज़ेदार बातें, बताओ क्या चल रहा है?",
+                "तुमसे बात करके मेरे सर्किट्स भी खुश हो गए! आज का मूड कैसा है?",
+            ],
+            "ml": [
+                "ഹായ്, വന്നോ! ഇന്ന് പഠന സമ്മർദ്ദമില്ല — വെറുതെ ചിരിച്ച് സംസാരിക്കാം, എന്താണ് വിശേഷം?",
+            ],
+            "kn": [
+                "ಅರೆ ವಾಹ್, ಬಂದೆಯಾ! ಇಂದು ಪರೀಕ್ಷೆ ಟೆನ್ಷನ್ ಇಲ್ಲ — ಸುಮ್ಮನೆ ಮಜಾವಾಗಿ ಮಾತಾಡೋಣ, ಏನು ವಿಷಯ?",
+            ],
+            "te": [
+                "అరె వాహ్, వచ్చావా! ఈరోజు స్టడీ టెన్షన్ లేదు — సరదాగా మాట్లాడుకుందాం, ఏంటి విశేషాలు?",
+            ],
+        }
+        pool = free_replies.get(language, free_replies["en"])
+        return AIOutput(
+            reply=pool[step_idx % len(pool)],
+            evaluation="neutral",
+            concept_tag="Free Chat",
+            weak_concept=None,
+            suggestions=["Compliment me", "Who created you?", "Roast me lightly"],
+            provider="local_fallback",
+            model="socratic-pedagogy-v1",
+        )
     curr = _find_curriculum(question, topic)
     level_tip = {
         "beginner": "",

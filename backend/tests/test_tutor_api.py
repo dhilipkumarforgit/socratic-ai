@@ -323,3 +323,49 @@ def test_auth_and_cross_account_isolation():
     list_b = client.get("/api/sessions", headers={"Authorization": f"Bearer {tok_b}"})
     assert list_b.status_code == 200
     assert list_b.json()["sessions"] == []
+
+
+def test_creator_memory_and_free_chat_mode():
+    # Free Chat mode starts with 0 credits and returns kind='chat'
+    r_free = client.post(
+        "/api/tutor/start",
+        json={"question": "Hey! Enna panra?", "mode": "free", "level": "beginner", "language": "tanglish"},
+    )
+    assert r_free.status_code == 200
+    df = r_free.json()
+    assert df["subject"] == "Free Chat"
+    assert df["kind"] == "chat"
+    assert df["credit_cost"] == 0
+    assert len(df["reply"]) > 10
+
+    # Creator memory works in Free Chat replies
+    r_creator = client.post(
+        "/api/tutor/message",
+        json={
+            "session_id": df["session_id"],
+            "question": "Hey! Enna panra?",
+            "topic": df["topic"],
+            "subject": df["subject"],
+            "mode": "free",
+            "level": "beginner",
+            "language": "tanglish",
+            "user_message": "Unna yaar create panna?",
+            "action": "answer",
+            "step_idx": df["step_idx"],
+        },
+    )
+    assert r_creator.status_code == 200
+    dc = r_creator.json()
+    assert dc["credit_cost"] == 0
+    assert "Dhilip Kumar" in dc["reply"]
+    assert "average college student" in dc["reply"].lower()
+
+    # Creator memory also works in English Study mode
+    r_en = client.post(
+        "/api/tutor/start",
+        json={"question": "Who created you?", "mode": "learn", "level": "beginner", "language": "en"},
+    )
+    assert r_en.status_code == 200
+    assert "Dhilip Kumar" in r_en.json()["reply"]
+    assert "average college student" in r_en.json()["reply"].lower()
+

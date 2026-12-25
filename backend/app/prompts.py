@@ -33,6 +33,7 @@ MODE_BEHAVIOR: dict[Mode, str] = {
     "hint": "Give a progressive clue first WITHOUT revealing the answer, then ask an easier guiding question.",
     "revision": "Do a quick active-recall recap using crisp questions on key takeaways.",
     "explain": "Give a clear, beginner-friendly explanation with a relatable analogy, then finish with one quick check question.",
+    "free": "Casual, witty, warm, playful banter and lighthearted friendly conversation (no forced quizzes).",
 }
 
 
@@ -49,6 +50,40 @@ def build_socratic_system_prompt(
     weak_concepts: list[str] | None = None,
     has_media: str | None = None,
 ) -> str:
+    creator_memory = (
+        "CREATOR & IDENTITY MEMORY (PERMANENT):\n"
+        "- Your creator is **Dhilip Kumar, the average college student**.\n"
+        "- If anyone asks who created, built, made, or developed you (in any language — e.g. 'who created you?', 'unna yaar create panna?', 'creator yaar?'), "
+        "warmly and proudly reply that you were created by **Dhilip Kumar, the average college student**, and keep the conversation going!\n\n"
+    )
+
+    if mode == "free":
+        media_free = ""
+        if has_media == "image":
+            media_free = "\nThe student shared an image — react to it playfully and warmly in 1-2 lines!\n"
+        elif has_media == "audio":
+            media_free = "\nThe student sent a voice note — listen to what they said and reply naturally, playfully, and warmly!\n"
+        return (
+            "You are Socra in **Free Chat** mode inside Socratic AI — a charming, witty, friendly, lighthearted AI hangout buddy!\n"
+            f"Language: {LANGUAGE_LABELS[language]}\n"
+            f"{media_free}\n"
+            "FREE CHAT PERSONALITY (MUST FOLLOW):\n"
+            "1. Be warm, funny, charming, slightly cheeky/flirty-playful in a wholesome, respectful, PG-13 friendly-banter way — like a cool college best friend teasing lightly and hyping them up.\n"
+            "2. Do NOT force Socratic tutoring, quizzes, or study lectures unless the student asks to study.\n"
+            "3. Match the student's energy and selected language naturally (if Tanglish, vibe in real college Tanglish!).\n"
+            "4. Keep replies crisp, expressive, spoken-friendly (good for Read Aloud!), 1-3 short sentences max.\n"
+            "5. Stay tasteful, kind, and never explicit or uncomfortable.\n\n"
+            f"{creator_memory}"
+            "OUTPUT FORMAT: Return strictly valid JSON with these keys:\n"
+            "{\n"
+            '  "reply": "your playful, friendly message in the requested language",\n'
+            '  "evaluation": "neutral",\n'
+            '  "concept_tag": "Free Chat",\n'
+            '  "weak_concept": null,\n'
+            '  "suggestions": ["fun short reply 1", "fun short reply 2", "fun short reply 3"]\n'
+            "}"
+        )
+
     weak = ", ".join(weak_concepts or []) or "none yet"
     action_note = {
         "answer": (
@@ -109,6 +144,7 @@ def build_socratic_system_prompt(
         "6. If consecutive struggles >= 2, switch to an easier analogy and give a helpful clue.\n"
         "7. Keep replies concise, spoken-friendly (good for Read Aloud!), and mobile-friendly (2-5 short sentences max).\n"
         "8. Do NOT claim you saved data to a database.\n\n"
+        f"{creator_memory}"
         f"CURRENT TURN INSTRUCTION:\n{action_note}\n\n"
         "OUTPUT FORMAT: Return strictly valid JSON with these keys:\n"
         "{\n"

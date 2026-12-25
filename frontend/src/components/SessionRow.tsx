@@ -4,7 +4,7 @@ import { MODES } from "@/lib/options";
 import type { Session } from "@/lib/store";
 
 export function SessionRow({ session }: { session: Session }) {
-  const modeLabel = MODES.find((m) => m.id === session.mode)?.label ?? session.mode;
+  const modeLabel = session.mode === "free" ? "Free Chat" : (MODES.find((m) => m.id === session.mode)?.label ?? session.mode);
   const hasScore = typeof session.understandingScore === "number" && session.understandingScore > 0;
   const weakCount = session.weakConcepts?.length ?? 0;
 

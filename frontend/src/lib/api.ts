@@ -3,10 +3,10 @@ import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 
 export type Lang = "en" | "ta" | "tanglish" | "hi" | "ml" | "kn" | "te";
 export type Level = "beginner" | "intermediate" | "advanced";
-export type Mode = "learn" | "practice" | "hint" | "revision" | "explain";
+export type Mode = "learn" | "practice" | "hint" | "revision" | "explain" | "free";
 export type Theme = "light" | "dark";
 export type TutorAction = "answer" | "hint" | "explain" | "check_understanding" | "end";
-export type MsgKind = "question" | "hint" | "explain" | "feedback" | "check" | "summary";
+export type MsgKind = "question" | "hint" | "explain" | "feedback" | "check" | "summary" | "chat";
 
 export interface MediaAttachment {
   kind: "image" | "audio";

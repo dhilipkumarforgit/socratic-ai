@@ -10,6 +10,7 @@ import {
   Lightbulb,
   Mic,
   Send,
+  Sparkles,
   Square,
   Volume2,
   VolumeX,
@@ -26,6 +27,7 @@ import {
   sendTutorMessage,
   startTutor,
   type ApiTutorMessage,
+  type Lang,
   type Mode,
   type TutorAction,
   type TutorResponse,
@@ -36,14 +38,46 @@ import { consumePendingMedia } from "@/lib/pending-media";
 import { pageHead } from "@/lib/seo";
 import { getState, loadSession, saveSession, setCredits, setState, useAppState } from "@/lib/store";
 
+const FREE_CHAT_WELCOME: Record<Lang, { text: string; chips: string[] }> = {
+  en: {
+    text: "Hey there! No textbooks, no quizzes — just good vibes and cheeky banter. What's on your mind today? 😄",
+    chips: ["Hey! How's it going?", "Compliment me 😄", "Who created you?"],
+  },
+  ta: {
+    text: "ஹேய்! இன்னைக்கு study stress இல்ல — சும்மா ஜாலியா பேசலாம்! என்ன விசேஷம்? 😄",
+    chips: ["ஹாய், எப்படி இருக்க?", "ஒரு compliment சொல்லு 😄", "உன்ன யாரு உருவாக்கினா?"],
+  },
+  tanglish: {
+    text: "Aiyo hey! Innaiku study stress illa — summa jolly-aa, konjam cheeky-aa pesalaam! Enna vibe? 😄",
+    chips: ["Hey! Enna panra?", "Oru compliment kudu 😄", "Unna yaar create panna?"],
+  },
+  hi: {
+    text: "अरे हाय! आज कोई पढ़ाई का तनाव नहीं — बस मज़ेदार बातें। बताओ क्या चल रहा है? 😄",
+    chips: ["हाय, कैसे हो?", "थोड़ी तारीफ करो 😄", "तुम्हें किसने बनाया?"],
+  },
+  ml: {
+    text: "ഹേയ്! ഇന്ന് പഠന സമ്മർദ്ദമില്ല — വെറുതെ ചിരിച്ച് സംസാരിക്കാം! എന്താണ് വിശേഷം? 😄",
+    chips: ["ഹായ്, എന്തുണ്ട്?", "ഒരു compliment പറയൂ 😄", "നിന്നെ ആരാണ് ഉണ്ടാക്കിയത്?"],
+  },
+  kn: {
+    text: "ಹೇಯ್! ಇಂದು ಓದುವ ಟೆನ್ಷನ್ ಇಲ್ಲ — ಸುಮ್ಮನೆ ಮಜಾವಾಗಿ ಮಾತಾಡೋಣ! ಏನು ವಿಷಯ? 😄",
+    chips: ["ಹಾಯ್, ಹೇಗಿದ್ದೀಯಾ?", "ಒಂದು compliment ಕೊಡು 😄", "ನಿನ್ನನ್ನು ಯಾರು ಮಾಡಿದ್ದು?"],
+  },
+  te: {
+    text: "హేయ్! ఈరోజు చదువు టెన్షన్ లేదు — సరదాగా మాట్లాడుకుందాం! ఏంటి విశేషాలు? 😄",
+    chips: ["హాయ్, ఎలా ఉన్నావు?", "ఒక compliment ఇవ్వు 😄", "నిన్ను ఎవరు చేశారు?"],
+  },
+};
+
 export const Route = createFileRoute("/chat")({
   validateSearch: z.object({
     q: z.string().optional(),
     mode: z.string().optional(),
     id: z.string().optional(),
     hasMedia: z.string().optional(),
+    free: z.string().optional(),
   }),
-  head: () => pageHead("Tutor chat", "Learn with Socra using text, voice, or images."),
+  head: () => pageHead("Tutor chat", "Learn or free chat with Socra using text, voice, or images."),
   component: Chat,
 });
 
@@ -66,13 +100,18 @@ interface ChatState {
   done: boolean;
 }
 
+function isValidMode(m?: string): m is Mode {
+  return m === "free" || MODES.some((item) => item.id === m);
+}
+
 function Chat() {
-  const { q, mode: rawMode, id } = Route.useSearch();
+  const { q, mode: rawMode, id, free } = Route.useSearch();
   const navigate = useNavigate();
   const appState = useAppState();
   const ready = appState.ready;
 
-  const [mode, setMode] = useState<Mode>(MODES.some((m) => m.id === rawMode) ? (rawMode as Mode) : "learn");
+  const isFreeEntry = rawMode === "free" || free === "1";
+  const [mode, setMode] = useState<Mode>(isValidMode(rawMode) ? rawMode : isFreeEntry ? "free" : "learn");
   const [tutor, setTutor] = useState<ChatState | null>(null);
   const [msgs, setMsgs] = useState<ApiTutorMessage[]>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -96,8 +135,16 @@ function Chat() {
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const activeId = useRef("");
   const bottom = useRef<HTMLDivElement>(null);
+
+  const syncTextareaHeight = (el?: HTMLTextAreaElement | null) => {
+    const node = el ?? textareaRef.current;
+    if (!node) return;
+    node.style.height = "auto";
+    node.style.height = `${Math.min(node.scrollHeight, 132)}px`;
+  };
 
   const toChatState = (res: TutorResponse, questionText: string, activeMode: Mode): ChatState => ({
     sessionId: res.session_id,
@@ -176,6 +223,15 @@ function Chat() {
     if (activeId.current) return;
     const initialMedia = consumePendingMedia();
     if (!q && !initialMedia) {
+      if (isFreeEntry || mode === "free") {
+        activeId.current = "__free_draft__";
+        const welcome = FREE_CHAT_WELCOME[getState().lang] ?? FREE_CHAT_WELCOME.en;
+        setMode("free");
+        setMsgs([{ role: "ai", text: welcome.text, kind: "chat" }]);
+        setSuggestions(welcome.chips);
+        setStatus(null);
+        return;
+      }
       void navigate({ to: "/learn", search: { mode } });
       return;
     }
@@ -249,7 +305,7 @@ function Chat() {
         setErrorMsg(err instanceof Error ? err.message : "Could not reach Socratic AI backend.");
       })
       .finally(() => setStatus(null));
-  }, [ready, id, q, mode, navigate]);
+  }, [ready, id, q, mode, isFreeEntry, navigate]);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth" });
@@ -325,7 +381,8 @@ function Chat() {
   };
 
   const sendAction = (action: TutorAction, studentLabel?: string) => {
-    if (!tutor || status) return;
+    if (status) return;
+    if (!tutor && (mode !== "free" || action !== "answer")) return;
     const activeMedia = action === "answer" ? media : null;
     const text = (studentLabel ?? input).trim();
     if (action === "answer" && !text && !activeMedia) {
@@ -338,7 +395,7 @@ function Chat() {
     const prevMsgs = msgs;
     const prevMedia = media;
     setSuggestions([]);
-    const historyForApi = msgs.slice(-12).map((m) => ({ role: m.role, text: m.text, kind: m.kind }));
+
     const studentMsgText =
       action === "hint"
         ? "Can I get a hint?"
@@ -347,6 +404,87 @@ function Chat() {
           : action === "check_understanding"
             ? "Check my understanding!"
             : text || (activeMedia?.attachment.kind === "image" ? "Here is my photo doubt." : "Here is my voice message.");
+
+    // First message inside a draft Free Chat launches a live Gemini session (0 credits for text!)
+    if (!tutor && mode === "free") {
+      const newId = crypto.randomUUID();
+      activeId.current = newId;
+      const firstStudentMsg: ApiTutorMessage = {
+        role: "student",
+        text: studentMsgText,
+        ...(activeMedia
+          ? {
+              mediaKind: activeMedia.attachment.kind,
+              mediaLabel: activeMedia.label,
+              ...(activeMedia.previewUrl ? { mediaPreview: activeMedia.previewUrl } : {}),
+            }
+          : {}),
+      };
+      const nextThread = [...msgs, firstStudentMsg];
+      setMsgs(nextThread);
+      setInput("");
+      setMedia(null);
+      if (textareaRef.current) textareaRef.current.style.height = "auto";
+      setStatus(
+        activeMedia?.attachment.kind === "image"
+          ? "Checking your photo…"
+          : activeMedia?.attachment.kind === "audio"
+            ? "Listening to your voice…"
+            : "Typing…",
+      );
+      const st = getState();
+      void startTutor({
+        question: studentMsgText,
+        mode: "free",
+        level: st.level,
+        language: st.lang,
+        session_id: newId,
+        ...(activeMedia ? { media: activeMedia.attachment } : {}),
+      })
+        .then((res) => {
+          setCredits(res.analysis_credits_remaining, res.analysis_credits_limit);
+          const nextState = toChatState(res, studentMsgText, "free");
+          const aiMsg: ApiTutorMessage = {
+            role: "ai",
+            text: res.reply,
+            kind: "chat",
+          };
+          const finalMsgs: ApiTutorMessage[] = [...nextThread, aiMsg];
+          setTutor(nextState);
+          setMsgs(finalMsgs);
+          setSuggestions(res.suggestions ?? []);
+          maybeAutoSpeak(res.reply, finalMsgs.length - 1);
+          saveSession(
+            {
+              id: nextState.sessionId,
+              topic: "Casual Chat",
+              subject: "Free Chat",
+              question: studentMsgText,
+              mode: "free",
+              completed: false,
+              hintsUsed: 0,
+              understandingScore: 0,
+              weakConcepts: [],
+            },
+            finalMsgs,
+            nextState as unknown as Record<string, unknown>,
+          );
+          void navigate({ to: "/chat", search: { id: newId }, replace: true });
+        })
+        .catch((err) => {
+          activeId.current = "__free_draft__";
+          setMsgs(prevMsgs);
+          setSuggestions(prevSuggestions);
+          setInput(text);
+          setMedia(prevMedia);
+          setErrorMsg(err instanceof Error ? err.message : "Could not reach Socratic AI backend.");
+        })
+        .finally(() => setStatus(null));
+      return;
+    }
+
+    if (!tutor) return;
+    const historyForApi = msgs.slice(-12).map((m) => ({ role: m.role, text: m.text, kind: m.kind }));
 
     const updatedMsgs: ApiTutorMessage[] =
       action === "end"
@@ -370,6 +508,7 @@ function Chat() {
     if (action === "answer") {
       setInput("");
       setMedia(null);
+      if (textareaRef.current) textareaRef.current.style.height = "auto";
     }
     setStatus(
       activeMedia?.attachment.kind === "image"
@@ -479,7 +618,8 @@ function Chat() {
     });
   };
 
-  const busy = !tutor || Boolean(status);
+  const isFree = mode === "free";
+  const busy = (!tutor && !isFree) || Boolean(status);
   const done = Boolean(tutor?.done);
   const nextHintLabel = tutor && tutor.hintLevel >= 2 ? "Hint 3/3" : `Hint (${Math.min((tutor?.hintLevel ?? 0) + 1, 3)}/3)`;
   const pill =
@@ -507,11 +647,11 @@ function Chat() {
             {appState.autoRead ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
           </button>
           <button
-            onClick={() => (tutor && !done ? sendAction("end") : void navigate({ to: "/dashboard" }))}
+            onClick={() => (tutor && !done && !isFree ? sendAction("end") : void navigate({ to: "/dashboard" }))}
             className="tech-card flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:border-sky/50"
           >
             <Square className="size-3" />
-            {done || !tutor ? "Done" : "End"}
+            {done || !tutor || isFree ? "Done" : "End"}
           </button>
         </div>
       }
@@ -535,20 +675,22 @@ function Chat() {
                   </div>
                 )}
 
-                <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                  <button disabled={busy} onClick={() => sendAction("hint")} className={pill}>
-                    <Lightbulb className="size-3.5 text-cyan" />
-                    {nextHintLabel}
-                  </button>
-                  <button disabled={busy} onClick={() => sendAction("explain")} className={pill}>
-                    <BookOpenText className="size-3.5 text-cyan" />
-                    Explain
-                  </button>
-                  <button disabled={busy} onClick={() => sendAction("check_understanding")} className={pill}>
-                    <CheckCircle2 className="size-3.5 text-sky" />
-                    Check Me <span className="text-[10px] text-cyan">1⚡</span>
-                  </button>
-                </div>
+                {!isFree && (
+                  <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                    <button disabled={busy} onClick={() => sendAction("hint")} className={pill}>
+                      <Lightbulb className="size-3.5 text-cyan" />
+                      {nextHintLabel}
+                    </button>
+                    <button disabled={busy} onClick={() => sendAction("explain")} className={pill}>
+                      <BookOpenText className="size-3.5 text-cyan" />
+                      Explain
+                    </button>
+                    <button disabled={busy} onClick={() => sendAction("check_understanding")} className={pill}>
+                      <CheckCircle2 className="size-3.5 text-sky" />
+                      Check Me <span className="text-[10px] text-cyan">1⚡</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* Pending Image / Voice Attachment Preview */}
                 {media && (
@@ -623,7 +765,7 @@ function Chat() {
                   e.preventDefault();
                   sendAction("answer");
                 }}
-                className="flex items-center gap-1.5"
+                className="composer-shell rounded-3xl px-3 pb-2 pt-2.5"
               >
                 <input
                   ref={imageInputRef}
@@ -645,50 +787,71 @@ function Chat() {
                     e.target.value = "";
                   }}
                 />
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => imageInputRef.current?.click()}
-                  aria-label="Upload image doubt"
-                  className="tech-card grid size-10 shrink-0 place-items-center rounded-full text-cyan transition hover:border-sky disabled:opacity-50"
-                >
-                  <Camera className="size-4.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => audioInputRef.current?.click()}
-                  aria-label="Upload voice file"
-                  className="tech-card grid size-10 shrink-0 place-items-center rounded-full text-cyan transition hover:border-sky disabled:opacity-50"
-                >
-                  <FileAudio className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void toggleRecording()}
-                  aria-label={recording ? "Stop recording" : "Record voice message"}
-                  className={`grid size-10 shrink-0 place-items-center rounded-full border transition disabled:opacity-50 ${recording ? "border-sky bg-primary text-primary-foreground glow" : "tech-card text-cyan hover:border-sky"}`}
-                >
-                  <Mic className="size-4.5" />
-                </button>
-                <input
-                  aria-label="Your answer"
+                <textarea
+                  ref={textareaRef}
+                  rows={1}
+                  aria-label="Your message"
                   value={input}
                   onChange={(e) => {
                     setInput(e.target.value);
                     setErrorMsg("");
+                    syncTextareaHeight(e.target);
                   }}
-                  placeholder="Ask or reply…"
-                  className="min-w-0 flex-1 rounded-full border border-input bg-card px-3.5 py-2.5 text-sm outline-hidden focus:border-sky"
+                  onKeyDown={(e) => {
+                    const isDesktop =
+                      typeof window !== "undefined" &&
+                      window.matchMedia?.("(pointer: fine)").matches;
+                    if (isDesktop && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      sendAction("answer");
+                    }
+                  }}
+                  placeholder={isFree ? "Say anything, tease, or chat freely…" : "Ask or reply… (expands line by line)"}
+                  className="max-h-[132px] min-h-[26px] w-full resize-none overflow-y-auto bg-transparent px-1 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground outline-hidden"
                 />
-                <button
-                  aria-label="Send"
-                  disabled={busy}
-                  className="glow grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
-                >
-                  <Send className="size-4" />
-                </button>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => imageInputRef.current?.click()}
+                      aria-label="Upload image doubt"
+                      className="tech-card grid size-8.5 place-items-center rounded-full text-cyan transition hover:border-sky disabled:opacity-50"
+                    >
+                      <Camera className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => audioInputRef.current?.click()}
+                      aria-label="Upload voice file"
+                      className="tech-card grid size-8.5 place-items-center rounded-full text-cyan transition hover:border-sky disabled:opacity-50"
+                    >
+                      <FileAudio className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void toggleRecording()}
+                      aria-label={recording ? "Stop recording" : "Record voice message"}
+                      className={`grid size-8.5 place-items-center rounded-full border transition disabled:opacity-50 ${recording ? "glow border-sky bg-primary text-primary-foreground" : "tech-card text-cyan hover:border-sky"}`}
+                    >
+                      <Mic className="size-4" />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {media ? "1⚡ Media" : "∞ Free"}
+                    </span>
+                    <button
+                      aria-label="Send"
+                      disabled={busy}
+                      className="glow grid size-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-50"
+                    >
+                      <Send className="size-4" />
+                    </button>
+                  </div>
+                </div>
               </form>
             )}
           </div>
@@ -696,31 +859,41 @@ function Chat() {
       }
     >
       {/* Futuristic HUD Header */}
-      <div className="tech-card -mt-2 mb-4 flex items-center justify-between gap-2 rounded-2xl px-3 py-2">
+      <div className={`-mt-2 mb-4 flex items-center justify-between gap-2 rounded-2xl px-3 py-2 ${isFree ? "free-chat-card" : "tech-card"}`}>
         <div className="flex min-w-0 items-center gap-2.5">
           <Assistant size={34} live={Boolean(status)} />
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold leading-tight">
-              Socra <span className="font-normal text-cyan">· {tutor ? providerLabel(tutor.provider) : "Connecting…"}</span>
+              Socra{" "}
+              <span className="font-normal text-cyan">
+                · {tutor ? providerLabel(tutor.provider) : isFree ? "Free Chat Ready" : "Connecting…"}
+              </span>
             </p>
             <p className="truncate text-[10px] text-muted-foreground">
-              ∞ Free chat · <Zap className="inline size-2.5 text-cyan" />{" "}
+              {isFree ? "Playful mode · ∞ Free text" : "∞ Free chat"} · <Zap className="inline size-2.5 text-cyan" />{" "}
               {appState.analysisCreditsRemaining ?? appState.analysisCreditsLimit}/{appState.analysisCreditsLimit}
             </p>
           </div>
         </div>
-        {tutor && (
-          <div className="flex shrink-0 items-center gap-1.5">
-            {tutor.streak > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-sky">
-                <Flame className="size-3" />
-                {tutor.streak}
+        {isFree ? (
+          <span className="free-badge inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold">
+            <Sparkles className="size-3" />
+            Free Chat
+          </span>
+        ) : (
+          tutor && (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {tutor.streak > 0 && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-sky">
+                  <Flame className="size-3" />
+                  {tutor.streak}
+                </span>
+              )}
+              <span className="hud-pill rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-cyan">
+                {tutor.understandingScore}%
               </span>
-            )}
-            <span className="hud-pill rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-cyan">
-              {tutor.understandingScore}%
-            </span>
-          </div>
+            </div>
+          )
         )}
       </div>
 

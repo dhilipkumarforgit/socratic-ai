@@ -12,9 +12,11 @@ import {
   History,
   Infinity as InfinityIcon,
   Lightbulb,
+  MessageSquareHeart,
   Mic,
   RotateCcw,
   Settings,
+  Sparkles,
   Target,
   TrendingUp,
   Zap,
@@ -63,7 +65,7 @@ function Dashboard() {
     <AppShell>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-cyan">Socratic Neural Core · v2.0</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-cyan">Socratic Neural Core · v2.1</p>
           <h1 className="truncate text-2xl font-bold tracking-tight">Hello, {first}!</h1>
         </div>
         <div className="flex gap-1.5">
@@ -128,7 +130,7 @@ function Dashboard() {
       )}
 
       {/* Futuristic Socra AI Core Hero */}
-      <div className="glow mt-4 overflow-hidden rounded-3xl border border-sky/30 bg-navy p-5 text-navy-foreground">
+      <div className="glow grid-bg mt-4 overflow-hidden rounded-3xl border border-sky/35 bg-navy p-5 text-navy-foreground">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Assistant size={46} />
@@ -169,8 +171,39 @@ function Dashboard() {
         </div>
       </div>
 
+      {/* Dedicated Playful Free Chat Block */}
+      <section className="mt-4" aria-label="Free Chat">
+        <Link
+          to="/chat"
+          search={{ mode: "free", free: "1" }}
+          className="free-chat-card group flex items-center justify-between gap-3 rounded-3xl p-4 transition hover:brightness-110 active:scale-[0.99]"
+        >
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary/25 text-cyan shadow-inner">
+              <MessageSquareHeart className="size-6" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="text-sm font-bold tracking-tight text-foreground">Free Chat</p>
+                <span className="free-badge inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                  <Sparkles className="size-2.5" />
+                  ∞ Free
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                No study stress — chill banter &amp; playful vibe chat
+              </p>
+            </div>
+          </div>
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/20 text-cyan transition group-hover:translate-x-0.5 group-hover:bg-primary group-hover:text-primary-foreground">
+            <ChevronRight className="size-4.5" />
+          </span>
+        </Link>
+      </section>
+
       {/* All 5 Learning Modes */}
       <section className="mt-4" aria-label="Learning modes">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Study Modes</p>
         <div className="grid grid-cols-3 gap-2">
           <Link to="/learn" search={{ mode: "learn" }} className="tech-card rounded-2xl p-3 transition hover:border-sky/60">
             <GraduationCap className="size-5 text-cyan" />

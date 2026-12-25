@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BookOpenText, GraduationCap, Lightbulb, RotateCcw, Target } from "lucide-react";
+import { BookOpenText, GraduationCap, Lightbulb, MessageSquareHeart, RotateCcw, Target } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MODES } from "@/lib/options";
 import { pageHead } from "@/lib/seo";
@@ -9,7 +9,7 @@ export const Route = createFileRoute("/modes")({
   component: Modes,
 });
 
-const ICONS = { learn: GraduationCap, practice: Target, hint: Lightbulb, revision: RotateCcw, explain: BookOpenText };
+const ICONS = { learn: GraduationCap, practice: Target, hint: Lightbulb, revision: RotateCcw, explain: BookOpenText, free: MessageSquareHeart };
 
 function Modes() {
   return (
