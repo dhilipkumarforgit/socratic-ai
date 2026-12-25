@@ -1,7 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Capacitor } from "@capacitor/core";
+import { Browser } from "@capacitor/browser";
 import type { Session, User } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { getStoredToken, localLogin, localLogout, localMe, localRegister, setStoredToken } from "@/lib/api";
+
+export type OAuthProvider = "google" | "github";
 
 export interface AppUser {
   id: string;
@@ -16,6 +20,7 @@ type AuthContextValue = {
   authMode: "supabase" | "local_demo";
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signInWithOAuth: (provider: OAuthProvider) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, displayName: string) => Promise<{ error: string | null; needsEmailConfirmation?: boolean }>;
   signOut: () => Promise<{ error: string | null }>;
   resetPassword: (email: string) => Promise<{ error: string | null }>;
@@ -31,8 +36,10 @@ function message(error: unknown): string {
 
 function mapSupabaseUser(u: User | null): AppUser | null {
   if (!u) return null;
-  const metaName = u.user_metadata?.["display_name"];
-  const dn = (typeof metaName === "string" && metaName.trim()) || u.email || "Student";
+  const meta = u.user_metadata ?? {};
+  const candidate =
+    meta["display_name"] ?? meta["full_name"] ?? meta["name"] ?? meta["user_name"];
+  const dn = (typeof candidate === "string" && candidate.trim()) || u.email || "Student";
   return { id: u.id, email: u.email ?? "", displayName: dn, user_metadata: { display_name: dn } };
 }
 
@@ -109,6 +116,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             user_metadata: { display_name: res.user.display_name },
           });
           return { error: null };
+        } catch (err) {
+          return { error: message(err) };
+        }
+      },
+      async signInWithOAuth(provider) {
+        if (!useSupabase) {
+          return { error: "Google and GitHub login require Cloud Supabase Auth." };
+        }
+        try {
+          if (Capacitor.isNativePlatform()) {
+            const { data, error } = await supabase.auth.signInWithOAuth({
+              provider,
+              options: {
+                redirectTo: "edu.socraticai.app://login-callback",
+                skipBrowserRedirect: true,
+              },
+            });
+            if (error) return { error: message(error) };
+            if (!data?.url) return { error: "Could not start sign-in. Check Supabase provider setup." };
+            await Browser.open({ url: data.url, windowName: "_self" });
+            return { error: null };
+          }
+          const redirectTo = typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
+          const { error } = await supabase.auth.signInWithOAuth({
+            provider,
+            options: redirectTo ? { redirectTo } : {},
+          });
+          return { error: error ? message(error) : null };
         } catch (err) {
           return { error: message(err) };
         }

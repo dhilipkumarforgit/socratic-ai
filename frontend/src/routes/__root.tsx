@@ -10,10 +10,12 @@ import {
 } from "@tanstack/react-router";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
 import { useEffect, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/integrations/auth/supabase-auth";
+import { isSupabaseConfigured, supabase } from "@/integrations/supabase/client";
 import { registerPwa } from "@/lib/pwa";
 
 import appCss from "../styles.css?url";
@@ -175,6 +177,67 @@ function RootComponent() {
       } else {
         void router.navigate({ to: "/dashboard" });
       }
+    }).then((handle) => {
+      if (disposed) {
+        void handle.remove();
+      } else {
+        removeFn = () => void handle.remove();
+      }
+    });
+
+    return () => {
+      disposed = true;
+      removeFn?.();
+    };
+  }, [router]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !isSupabaseConfigured()) return;
+    let disposed = false;
+    let removeFn: (() => void) | undefined;
+
+    void App.addListener("appUrlOpen", ({ url }) => {
+      if (!url || !url.startsWith("edu.socraticai.app://login-callback")) return;
+      void (async () => {
+        await Browser.close().catch(() => {});
+        try {
+          const parsed = new URL(url);
+          const hashParams = new URLSearchParams(parsed.hash.startsWith("#") ? parsed.hash.slice(1) : parsed.hash);
+          const errParam = parsed.searchParams.get("error") || hashParams.get("error");
+          if (errParam) {
+            void router.navigate({ to: "/login", search: { error: errParam } });
+            return;
+          }
+          const code = parsed.searchParams.get("code");
+          if (code) {
+            const { error } = await supabase.auth.exchangeCodeForSession(code);
+            if (error) {
+              toast.error(error.message || "Sign-in failed. Please try again.");
+              void router.navigate({ to: "/login", search: { error: "oauth_failed" } });
+              return;
+            }
+            void router.navigate({ to: "/dashboard" });
+            return;
+          }
+          const accessToken = hashParams.get("access_token");
+          const refreshToken = hashParams.get("refresh_token");
+          if (accessToken && refreshToken) {
+            const { error } = await supabase.auth.setSession({
+              access_token: accessToken,
+              refresh_token: refreshToken,
+            });
+            if (error) {
+              toast.error(error.message || "Sign-in failed. Please try again.");
+              void router.navigate({ to: "/login", search: { error: "oauth_failed" } });
+              return;
+            }
+            void router.navigate({ to: "/dashboard" });
+          }
+        } catch {
+          toast.error("Could not complete sign-in. Please try again.");
+          void router.navigate({ to: "/login", search: { error: "oauth_failed" } });
+        }
+      })();
     }).then((handle) => {
       if (disposed) {
         void handle.remove();
