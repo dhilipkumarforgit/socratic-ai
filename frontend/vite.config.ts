@@ -5,7 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
-  plugins: [tanstackStart(), viteReact(), tailwindcss(), tsConfigPaths()],
+  plugins: [tanstackStart({ spa: { enabled: true } }), viteReact(), tailwindcss(), tsConfigPaths()],
   server: {
     host: "0.0.0.0",
     port: 5173,
