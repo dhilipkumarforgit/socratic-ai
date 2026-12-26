@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Brain, Footprints, Lightbulb, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Assistant } from "@/components/Assistant";
+import { NeuralOrb3D } from "@/components/NeuralOrb3D";
 import { pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/welcome")({
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/welcome")({
 const BENEFITS = [
   { icon: Brain, title: "Free Chat + Socratic Tutor", desc: "Playful banter or step-by-step discovery — zero credits for text." },
   { icon: Footprints, title: "Photo, Voice & Read Aloud", desc: "Snap doubts, send voice notes, and listen natively on Android." },
-  { icon: Lightbulb, title: "7 Indian Languages", desc: "English, Tamil, Tanglish, Hindi, Malayalam, Kannada & Telugu." },
+  { icon: Lightbulb, title: "7 Indian Languages + PDF Notes", desc: "Export study notes to PDF in Tamil, Tanglish, Hindi, Malayalam & more." },
 ];
 
 const PARTICLES = [
@@ -46,20 +47,23 @@ function Welcome() {
 
       {/* Top badge */}
       <div className="relative z-10 flex items-center justify-between">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.26em] text-sky/90">Neural Core · Live</span>
+        <span className="text-[10px] font-semibold uppercase tracking-[0.26em] text-sky/90">3D Neural Core · Live</span>
         <span className="holo-card inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold text-cyan">
           <Sparkles className="size-3" />
-          v2.3
+          v2.4
         </span>
       </div>
 
-      {/* Hero Animated Socra Orb + Holographic Platform */}
-      <div className="relative z-10 flex flex-col items-center pt-5 text-center">
-        <div className="relative flex flex-col items-center">
-          <Assistant size={108} hero />
-          <span className="holo-platform mt-2 h-3.5 w-36 rounded-full" />
+      {/* Hero Interactive 3D WebGL Neural Orb + Floating Socra Robot */}
+      <div className="relative z-10 flex flex-col items-center pt-2 text-center">
+        <div className="relative grid size-[210px] place-items-center">
+          <NeuralOrb3D size={210} className="absolute inset-0" />
+          <div className="pointer-events-none relative z-10">
+            <Assistant size={86} hero live={false} />
+          </div>
         </div>
-        <h1 className="mt-3 text-3xl font-bold tracking-[0.12em]">
+        <span className="holo-platform -mt-2 h-3.5 w-36 rounded-full" />
+        <h1 className="mt-2.5 text-3xl font-bold tracking-[0.12em]">
           SOCRATIC <span className="text-cyan text-glow">AI</span>
         </h1>
         <p className="mt-1 text-xs font-medium tracking-[0.14em] text-sky/80">

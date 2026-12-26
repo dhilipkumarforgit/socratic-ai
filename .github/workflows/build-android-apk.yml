@@ -68,30 +68,29 @@ jobs:
 
       - name: Prepare APK artifact
         run: |
-          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk SocraticAI-v2.3.apk
-          ls -lh SocraticAI-v2.3.apk
+          cp frontend/android/app/build/outputs/apk/debug/app-debug.apk SocraticAI-v2.4.apk
+          ls -lh SocraticAI-v2.4.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SocraticAI-v2.3-APK
-          path: SocraticAI-v2.3.apk
+          name: SocraticAI-v2.4-APK
+          path: SocraticAI-v2.4.apk
           retention-days: 30
 
       - name: Publish APK Release for direct phone download
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.3-android
-          name: Socratic AI v2.3 — Android App (.apk)
+          tag_name: v2.4-android
+          name: Socratic AI v2.4 — Android App (.apk)
           body: |
-            Installable Android APK for **Socratic AI v2.3**!
-            - **NEW Animated Sci-Fi UI Redesign:** Bespoke 3D Socra robot hero & avatar artwork, rotating dual neon energy rings, floating hologram platform, shimmering glass cards, floating particles
-            - **NEW Futuristic Bottom Navigation:** Raised glowing breathing neural **Socra** Free Chat button (`Home`, `Progress`, `Socra`, `Modes`, `Profile`)
-            - **NEW Progress Mastery Ring:** Animated glowing SVG mastery ring & session cards + **Achievement Unlocked!** trophy banner
-            - Keeps ALL working features: Google & GitHub OAuth sign-in, native Android Read Aloud (TTS), Android system back fix, Free Chat (`0` credits), multi-line composer, Camera/Image doubts, Live Mic & Voice upload, 7 Indian languages & Creator memory (**Dhilip Kumar, the average college student**)
+            Installable Android APK for **Socratic AI v2.4**!
+            - **NEW Interactive 3D UI (`Three.js` WebGL):** Touch-draggable rotating 3D neural hologram orb, dual orbiting torus rings, 3D particle starfield & **3D perspective tilt cards** with dynamic cyan glare!
+            - **NEW Branded Study Notes & Chat PDF Export:** Download or share clean A4 exam-ready `.pdf` notes directly from Chat or Mastery Summary — supports **ALL 7 Indian languages** (English, Tamil, Tanglish, Hindi, Malayalam, Kannada, Telugu) with native Android Save/Share sheet!
+            - Keeps ALL working features: Google & GitHub OAuth sign-in, Animated Sci-Fi UI, Bottom Navigation Bar, Progress Mastery Ring, Free Chat (`0` credits), multi-line composer, Camera/Image doubts, Live Mic & Voice upload, native Android Read Aloud (TTS), Android system back fix & Creator memory (**Dhilip Kumar, the average college student**)
 
-            Download **`SocraticAI-v2.3.apk`** below on your Android phone and tap to update/install.
-          files: SocraticAI-v2.3.apk
+            Download **`SocraticAI-v2.4.apk`** below on your Android phone and tap to install.
+          files: SocraticAI-v2.4.apk
           make_latest: "true"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

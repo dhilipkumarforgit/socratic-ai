@@ -24,7 +24,9 @@ import {
 import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Assistant } from "@/components/Assistant";
+import { NeuralOrb3D } from "@/components/NeuralOrb3D";
 import { SessionRow } from "@/components/SessionRow";
+import { Tilt3D } from "@/components/Tilt3D";
 import { useAuth } from "@/integrations/auth/supabase-auth";
 import { fetchHealth, providerLabel, type BackendHealth } from "@/lib/api";
 import { LANGS } from "@/lib/i18n";
@@ -160,80 +162,90 @@ function Dashboard() {
         </button>
       )}
 
-      {/* Epic Sci-Fi Robot Hero Card with Generated Hologram Artwork */}
-      <div className="holo-card holo-sheen relative mt-4 min-h-[168px] overflow-hidden rounded-3xl border border-sky/45">
-        <img
-          src="/images/socra-hero.webp"
-          alt="Socra AI robot holding holographic book"
-          className="animate-float-slow pointer-events-none absolute -left-3 bottom-0 h-[112%] w-auto max-w-none object-contain object-left opacity-95"
-        />
-        {/* Gradient veil for crystal-clear right-side text legibility */}
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: "linear-gradient(95deg, rgba(4,10,24,0.08) 0%, rgba(4,10,24,0.55) 42%, rgba(4,10,24,0.92) 72%, rgba(4,10,24,0.96) 100%)",
-          }}
-        />
-        <div className="relative z-10 ml-auto flex w-[60%] flex-col items-end justify-center px-4 py-5 text-right">
-          <p className="text-base font-bold leading-snug text-white">
-            Ask, Snap, or Speak Your Doubt!
-          </p>
-          <p className="mt-1 text-[11px] leading-relaxed text-sky/80">
-            Free unlimited guided learning with Socratic AI.
-          </p>
-          <button
-            onClick={() => void navigate({ to: "/learn", search: { mode: "learn" } })}
-            className="glow mt-3 rounded-full bg-gradient-to-r from-primary to-sky px-4 py-2 text-xs font-bold text-white transition hover:brightness-110 active:scale-95"
-          >
-            Start Learning →
-          </button>
-          <div className="mt-2 flex gap-1.5">
+      {/* Epic Sci-Fi Robot Hero Card with Generated Hologram Artwork + Live 3D Orb & Tilt3D */}
+      <Tilt3D className="mt-4 rounded-3xl" maxTilt={7}>
+        <div className="holo-card holo-sheen relative min-h-[168px] overflow-hidden rounded-3xl border border-sky/45">
+          <NeuralOrb3D
+            size={130}
+            interactive={false}
+            intensity={0.55}
+            className="pointer-events-none absolute -right-6 -top-8 opacity-75"
+          />
+          <img
+            src="/images/socra-hero.webp"
+            alt="Socra AI robot holding holographic book"
+            className="animate-float-slow pointer-events-none absolute -left-3 bottom-0 h-[112%] w-auto max-w-none object-contain object-left opacity-95"
+          />
+          {/* Gradient veil for crystal-clear right-side text legibility */}
+          <div
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background: "linear-gradient(95deg, rgba(4,10,24,0.08) 0%, rgba(4,10,24,0.55) 42%, rgba(4,10,24,0.92) 72%, rgba(4,10,24,0.96) 100%)",
+            }}
+          />
+          <div className="relative z-10 ml-auto flex w-[60%] flex-col items-end justify-center px-4 py-5 text-right">
+            <p className="text-base font-bold leading-snug text-white">
+              Ask, Snap, or Speak Your Doubt!
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed text-sky/80">
+              Free unlimited guided learning with Socratic AI.
+            </p>
             <button
-              onClick={() => void navigate({ to: "/learn", search: { mode: "learn", attach: "image" } })}
-              className="inline-flex items-center gap-1 rounded-full border border-sky/35 bg-[#051029]/80 px-2.5 py-1 text-[10px] font-semibold text-cyan transition hover:border-sky"
+              onClick={() => void navigate({ to: "/learn", search: { mode: "learn" } })}
+              className="glow mt-3 rounded-full bg-gradient-to-r from-primary to-sky px-4 py-2 text-xs font-bold text-white transition hover:brightness-110 active:scale-95"
             >
-              <Camera className="size-3" />
-              Snap
+              Start Learning →
             </button>
-            <button
-              onClick={() => void navigate({ to: "/learn", search: { mode: "learn", attach: "audio" } })}
-              className="inline-flex items-center gap-1 rounded-full border border-sky/35 bg-[#051029]/80 px-2.5 py-1 text-[10px] font-semibold text-cyan transition hover:border-sky"
-            >
-              <Mic className="size-3" />
-              Voice
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Dedicated Playful Free Chat Block */}
-      <section className="mt-3.5" aria-label="Free Chat">
-        <Link
-          to="/chat"
-          search={{ mode: "free", free: "1" }}
-          className="free-chat-card holo-sheen group flex items-center justify-between gap-3 rounded-2xl p-3.5 transition hover:brightness-110 active:scale-[0.99]"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-sky/35 bg-primary/25 text-cyan shadow-[0_0_16px_rgba(56,189,248,0.28)]">
-              <MessageSquareHeart className="size-5.5" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <p className="text-sm font-bold tracking-tight text-foreground">Free Chat</p>
-                <span className="free-badge inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
-                  <Sparkles className="size-2.5" />
-                  ∞ Free
-                </span>
-              </div>
-              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                No study stress — chill banter &amp; playful vibe chat
-              </p>
+            <div className="mt-2 flex gap-1.5">
+              <button
+                onClick={() => void navigate({ to: "/learn", search: { mode: "learn", attach: "image" } })}
+                className="inline-flex items-center gap-1 rounded-full border border-sky/35 bg-[#051029]/80 px-2.5 py-1 text-[10px] font-semibold text-cyan transition hover:border-sky"
+              >
+                <Camera className="size-3" />
+                Snap
+              </button>
+              <button
+                onClick={() => void navigate({ to: "/learn", search: { mode: "learn", attach: "audio" } })}
+                className="inline-flex items-center gap-1 rounded-full border border-sky/35 bg-[#051029]/80 px-2.5 py-1 text-[10px] font-semibold text-cyan transition hover:border-sky"
+              >
+                <Mic className="size-3" />
+                Voice
+              </button>
             </div>
           </div>
-          <span className="grid size-8.5 shrink-0 place-items-center rounded-full bg-primary/20 text-cyan transition group-hover:translate-x-0.5 group-hover:bg-primary group-hover:text-white">
-            <ChevronRight className="size-4" />
-          </span>
-        </Link>
+        </div>
+      </Tilt3D>
+
+      {/* Dedicated Playful Free Chat Block with 3D Tilt */}
+      <section className="mt-3.5" aria-label="Free Chat">
+        <Tilt3D className="rounded-2xl" maxTilt={6}>
+          <Link
+            to="/chat"
+            search={{ mode: "free", free: "1" }}
+            className="free-chat-card holo-sheen group flex items-center justify-between gap-3 rounded-2xl p-3.5 transition hover:brightness-110 active:scale-[0.99]"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-sky/35 bg-primary/25 text-cyan shadow-[0_0_16px_rgba(56,189,248,0.28)]">
+                <MessageSquareHeart className="size-5.5" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-sm font-bold tracking-tight text-foreground">Free Chat</p>
+                  <span className="free-badge inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                    <Sparkles className="size-2.5" />
+                    ∞ Free
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                  No study stress — chill banter &amp; playful vibe chat
+                </p>
+              </div>
+            </div>
+            <span className="grid size-8.5 shrink-0 place-items-center rounded-full bg-primary/20 text-cyan transition group-hover:translate-x-0.5 group-hover:bg-primary group-hover:text-white">
+              <ChevronRight className="size-4" />
+            </span>
+          </Link>
+        </Tilt3D>
       </section>
 
       {/* Study Modes 2x2 Futuristic Glass Grid + Revision */}

@@ -225,7 +225,7 @@ function SettingsPage() {
       </div>
 
       <p className="mt-6 text-center text-xs text-muted-foreground">
-        Socratic AI v2.3 · Free chats, daily Analysis credits &amp; private student data.
+        Socratic AI v2.4 · 3D UI, Study Notes PDF, Free chats &amp; private student data.
       </p>
     </AppShell>
   );

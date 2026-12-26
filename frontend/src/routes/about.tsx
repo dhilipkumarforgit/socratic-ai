@@ -22,7 +22,7 @@ function About() {
       <div className="flex flex-col items-center py-4 text-center">
         <Assistant size={64} />
         <h2 className="mt-4 text-xl font-bold tracking-tight">SOCRATIC AI</h2>
-        <p className="mt-1 text-xs uppercase tracking-[0.2em] text-cyan">Think Better. Learn Smarter. · v2.3</p>
+        <p className="mt-1 text-xs uppercase tracking-[0.2em] text-cyan">Think Better. Learn Smarter. · v2.4</p>
         <p className="mt-3 text-sm text-muted-foreground">
           &ldquo;A normal AI gives you the answer. Socratic AI helps you discover the answer.&rdquo;
         </p>

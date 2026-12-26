@@ -3,6 +3,7 @@ import { BookOpen, Calendar, Sparkles, Trophy } from "lucide-react";
 import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { SessionRow } from "@/components/SessionRow";
+import { Tilt3D } from "@/components/Tilt3D";
 import { pageHead } from "@/lib/seo";
 import { useAppState } from "@/lib/store";
 
@@ -74,8 +75,9 @@ function HistoryPage() {
 
   return (
     <AppShell back showNav title="Your Progress">
-      {/* Animated Mastery Ring Summary */}
-      <div className="holo-card holo-sheen mb-4 flex items-center gap-4 rounded-3xl p-4">
+      {/* Animated Mastery Ring Summary with 3D Tilt */}
+      <Tilt3D className="mb-4 rounded-3xl" maxTilt={6}>
+        <div className="holo-card holo-sheen flex items-center gap-4 rounded-3xl p-4">
         <MasteryRing score={s.avgUnderstanding || 0} />
         <div className="min-w-0 flex-1 space-y-2">
           <div className="holo-card flex items-center gap-2.5 rounded-xl px-3 py-2">
@@ -93,7 +95,8 @@ function HistoryPage() {
             </div>
           </div>
         </div>
-      </div>
+        </div>
+      </Tilt3D>
 
       {s.avgUnderstanding >= 75 && (
         <div className="free-chat-card mb-4 flex items-center gap-3 rounded-2xl px-4 py-3 text-xs">

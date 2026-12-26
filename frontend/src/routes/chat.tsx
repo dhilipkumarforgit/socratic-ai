@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Copy,
   FileAudio,
+  FileDown,
   Flame,
   Lightbulb,
   Mic,
@@ -18,10 +19,12 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { z } from "zod";
 import { AppShell } from "@/components/AppShell";
 import { Assistant } from "@/components/Assistant";
 import { RichText } from "@/components/RichText";
+import { useAuth } from "@/integrations/auth/supabase-auth";
 import {
   providerLabel,
   sendTutorMessage,
@@ -34,6 +37,7 @@ import {
 } from "@/lib/api";
 import { prepareAudioBlob, prepareAudioFile, prepareImageFile, speakText, stopSpeaking, type PreparedMedia } from "@/lib/media";
 import { MODES } from "@/lib/options";
+import { exportStudyNotesPdf } from "@/lib/pdf";
 import { consumePendingMedia } from "@/lib/pending-media";
 import { pageHead } from "@/lib/seo";
 import { getState, loadSession, saveSession, setCredits, setState, useAppState } from "@/lib/store";
@@ -107,6 +111,7 @@ function isValidMode(m?: string): m is Mode {
 function Chat() {
   const { q, mode: rawMode, id, free } = Route.useSearch();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const appState = useAppState();
   const ready = appState.ready;
 
@@ -120,6 +125,7 @@ function Chat() {
   const [status, setStatus] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [missing, setMissing] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   // Voice recording state
   const [recording, setRecording] = useState(false);
@@ -618,6 +624,33 @@ function Chat() {
     });
   };
 
+  const handleExportPdf = async () => {
+    if (pdfBusy || msgs.length === 0) return;
+    setPdfBusy(true);
+    const toastId = toast.loading("Creating Study Notes PDF…");
+    try {
+      const latestSummary = [...msgs].reverse().find((m) => m.summary)?.summary;
+      const studentName =
+        (typeof user?.user_metadata?.display_name === "string" && user.user_metadata.display_name.trim()) ||
+        user?.displayName ||
+        "Student";
+      const fileName = await exportStudyNotesPdf({
+        topic: tutor?.topic || q || (mode === "free" ? "Free Chat Notes" : "Study Session"),
+        subject: tutor?.subject || (mode === "free" ? "Free Chat" : "General"),
+        mode,
+        studentName,
+        messages: msgs,
+        summary: latestSummary,
+        score: tutor?.understandingScore,
+      });
+      toast.success(`PDF ready: ${fileName}`, { id: toastId });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not export PDF.", { id: toastId });
+    } finally {
+      setPdfBusy(false);
+    }
+  };
+
   const isFree = mode === "free";
   const busy = (!tutor && !isFree) || Boolean(status);
   const done = Boolean(tutor?.done);
@@ -631,6 +664,17 @@ function Chat() {
       title=""
       right={
         <div className="flex items-center gap-1.5">
+          {msgs.length > 0 && (
+            <button
+              type="button"
+              disabled={pdfBusy}
+              aria-label="Export Study Notes PDF"
+              onClick={() => void handleExportPdf()}
+              className="grid size-8 place-items-center rounded-full border border-sky/35 bg-card text-cyan transition hover:border-sky disabled:opacity-50"
+            >
+              <FileDown className="size-4" />
+            </button>
+          )}
           <button
             type="button"
             aria-label={appState.autoRead ? "Disable auto read aloud" : "Enable auto read aloud"}
@@ -912,8 +956,10 @@ function Chat() {
               m={m}
               isSpeaking={speakingIdx === i}
               isCopied={copiedIdx === i}
+              pdfBusy={pdfBusy}
               onSpeak={() => handleSpeak(m.text, i)}
               onCopy={() => handleCopy(m.text, i)}
+              onExportPdf={() => void handleExportPdf()}
             />
           ))}
           {status && (
@@ -937,14 +983,18 @@ function Bubble({
   m,
   isSpeaking,
   isCopied,
+  pdfBusy,
   onSpeak,
   onCopy,
+  onExportPdf,
 }: {
   m: ApiTutorMessage;
   isSpeaking: boolean;
   isCopied: boolean;
+  pdfBusy: boolean;
   onSpeak: () => void;
   onCopy: () => void;
+  onExportPdf: () => void;
 }) {
   if (m.role === "student") {
     return (
@@ -1040,6 +1090,15 @@ function Bubble({
           <p className="rounded-lg bg-card p-2.5 text-muted-foreground">
             <b className="text-foreground">Practice challenge:</b> {m.summary.practice}
           </p>
+          <button
+            type="button"
+            disabled={pdfBusy}
+            onClick={onExportPdf}
+            className="glow flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-sky py-2.5 text-xs font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+          >
+            <FileDown className="size-4" />
+            {pdfBusy ? "Generating PDF…" : "Download / Share Study Notes PDF"}
+          </button>
         </div>
       )}
 
