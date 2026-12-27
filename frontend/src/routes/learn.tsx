@@ -1,10 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Camera, FileAudio, Infinity as InfinityIcon, X, Zap } from "lucide-react";
+import { Camera, FileAudio, FileText, Infinity as InfinityIcon, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { AppShell } from "@/components/AppShell";
 import { LANGS } from "@/lib/i18n";
-import { prepareAudioFile, prepareImageFile, type PreparedMedia } from "@/lib/media";
+import { DOCUMENT_ACCEPT, prepareAudioFile, prepareDocumentFile, prepareImageFile, type PreparedMedia } from "@/lib/media";
 import { LEVELS, MODES, SUGGESTIONS } from "@/lib/options";
 import { setPendingMedia } from "@/lib/pending-media";
 import { pageHead } from "@/lib/seo";
@@ -13,7 +13,7 @@ import { detectSubject } from "@/lib/topics";
 
 export const Route = createFileRoute("/learn")({
   validateSearch: z.object({ mode: z.string().optional(), attach: z.string().optional() }),
-  head: () => pageHead("Start Learning", "Ask any question by text, voice, or photo."),
+  head: () => pageHead("Start Learning", "Ask any question by text, voice, photo, or document."),
   component: Learn,
 });
 
@@ -28,6 +28,7 @@ function Learn() {
   const [error, setError] = useState("");
   const imageInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
   const modeInfo = MODES.find((m) => m.id === mode);
   const past = [...new Set([...s.weakConcepts, ...s.sessions.map((x) => x.topic)])].slice(0, 6);
 
@@ -43,6 +44,7 @@ function Learn() {
   useEffect(() => {
     if (attach === "image") imageInputRef.current?.focus();
     if (attach === "audio") audioInputRef.current?.focus();
+    if (attach === "document") docInputRef.current?.focus();
   }, [attach]);
 
   const onPickImage = async (file?: File | null) => {
@@ -65,16 +67,32 @@ function Learn() {
     }
   };
 
+  const onPickDocument = async (file?: File | null) => {
+    if (!file) return;
+    setError("");
+    try {
+      setMedia(await prepareDocumentFile(file));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load document.");
+    }
+  };
+
   const start = () => {
     if (!question.trim() && !media) {
-      setError("Enter a question, or attach a photo / voice recording.");
+      setError("Enter a question, or attach a photo, PDF/DOCX/code file, or voice note.");
       return;
     }
     setPendingMedia(media);
     void navigate({
       to: "/chat",
       search: {
-        q: question.trim() || (media?.attachment.kind === "image" ? "Analyze my photo doubt" : "Listen to my voice doubt"),
+        q:
+          question.trim() ||
+          (media?.attachment.kind === "image"
+            ? "Analyze my photo doubt"
+            : media?.attachment.kind === "document"
+              ? `Read and explain my file (${media.attachment.filename || "document"})`
+              : "Listen to my voice doubt"),
         mode,
         ...(media ? { hasMedia: "1" } : {}),
       },
@@ -125,30 +143,48 @@ function Learn() {
           setQuestion(e.target.value);
           setError("");
         }}
-        placeholder="Type your doubt — or snap a photo / upload a voice note below…"
+        placeholder="Type your doubt — or upload a PDF/DOCX/code file, photo, or voice note below…"
         rows={4}
         className="w-full resize-none rounded-2xl border border-input bg-card p-4 text-sm outline-hidden focus:border-sky focus:ring-3 focus:ring-sky/20"
         aria-label="Your question"
       />
 
-      {/* Image & Voice Attachment Bar */}
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      {/* File, Photo & Voice Attachment Bar */}
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={() => docInputRef.current?.click()}
+          className="tech-card flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2.5 text-[11px] font-semibold text-amber-300 transition hover:border-amber-300/60"
+        >
+          <FileText className="size-4" />
+          Upload File
+        </button>
         <button
           type="button"
           onClick={() => imageInputRef.current?.click()}
-          className="tech-card flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-xs font-semibold text-cyan transition hover:border-sky/60"
+          className="tech-card flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2.5 text-[11px] font-semibold text-cyan transition hover:border-sky/60"
         >
           <Camera className="size-4" />
-          Upload Photo
+          Photo Doubt
         </button>
         <button
           type="button"
           onClick={() => audioInputRef.current?.click()}
-          className="tech-card flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-xs font-semibold text-cyan transition hover:border-sky/60"
+          className="tech-card flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2.5 text-[11px] font-semibold text-cyan transition hover:border-sky/60"
         >
           <FileAudio className="size-4" />
-          Upload Voice
+          Voice Note
         </button>
+        <input
+          ref={docInputRef}
+          type="file"
+          accept={DOCUMENT_ACCEPT}
+          className="hidden"
+          onChange={(e) => {
+            void onPickDocument(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
         <input
           ref={imageInputRef}
           type="file"
@@ -176,6 +212,10 @@ function Learn() {
           <div className="flex min-w-0 items-center gap-2.5">
             {media.previewUrl ? (
               <img src={media.previewUrl} alt="Attached doubt" className="size-12 rounded-xl object-cover border border-sky/30" />
+            ) : media.attachment.kind === "document" ? (
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-400/15 text-amber-300">
+                <FileText className="size-5" />
+              </span>
             ) : (
               <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/20 text-cyan">
                 <FileAudio className="size-5" />
@@ -183,7 +223,9 @@ function Learn() {
             )}
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-foreground">{media.label}</p>
-              <p className="text-[11px] text-cyan">Ready for Gemini {media.attachment.kind === "image" ? "Vision" : "Audio"} · 1 credit</p>
+              <p className="text-[11px] text-cyan">
+                Ready for Gemini {media.attachment.kind === "image" ? "Vision" : media.attachment.kind === "document" ? "File Q&A" : "Audio"} · 1 credit
+              </p>
             </div>
           </div>
           <button

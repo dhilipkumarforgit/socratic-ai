@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 
 from app.config import Settings
+from app.document_utils import extract_document_text, is_native_pdf
 from app.schemas import ChatMessageIn, Evaluation, Lang, Level, MediaAttachment, Mode, TutorAction
 
 
@@ -20,6 +21,7 @@ class AIOutput:
     suggestions: list[str]
     provider: str
     model: str
+    diagram: dict[str, Any] | None = None
 
 
 SUBJECT_PATTERNS: list[tuple[str, tuple[str, ...]]] = [
@@ -80,6 +82,58 @@ def _normalize_eval(value: Any) -> Evaluation:
     return "neutral"
 
 
+def _normalize_diagram(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    title = str(raw.get("title") or "").strip()[:100]
+    style = str(raw.get("style") or "flow").lower().strip()
+    if style not in ("flow", "cycle", "cards"):
+        style = "flow"
+    nodes_raw = raw.get("nodes")
+    if not isinstance(nodes_raw, list):
+        return None
+    nodes: list[dict[str, str]] = []
+    for item in nodes_raw[:6]:
+        if isinstance(item, dict):
+            label = str(item.get("label") or "").strip()[:80]
+            detail = str(item.get("detail") or "").strip()[:140]
+            if label:
+                nodes.append({"label": label, "detail": detail})
+    if len(nodes) < 2:
+        return None
+    return {"title": title or "Concept Map", "style": style, "nodes": nodes}
+
+
+def _build_fallback_diagram(
+    curr: dict[str, Any] | None,
+    topic: str,
+    subject: str,
+) -> dict[str, Any]:
+    if curr:
+        title = str(curr.get("topic") or topic)[:100]
+        lower_t = title.lower()
+        style = "cycle" if ("photosynthesis" in lower_t or "cycle" in lower_t) else "flow"
+        nodes = [
+            {
+                "label": str(s.get("tag") or f"Step {i}")[:80],
+                "detail": str(s.get("explain") or "").replace("**", "")[:130],
+            }
+            for i, s in enumerate(curr.get("steps", [])[:4], start=1)
+        ]
+        if len(nodes) >= 2:
+            return {"title": title, "style": style, "nodes": nodes}
+    clean = (topic or "Key Concept")[:70]
+    return {
+        "title": f"{clean} — Visual Guide",
+        "style": "flow",
+        "nodes": [
+            {"label": "Core Idea", "detail": f"Understand what {clean} means in plain words."},
+            {"label": "How It Works", "detail": f"Connect the cause and effect in {subject}."},
+            {"label": "Real-Life Example", "detail": "Link it to something you see every day."},
+        ],
+    }
+
+
 async def call_gemini(
     settings: Settings,
     system_prompt: str,
@@ -114,11 +168,11 @@ async def call_gemini(
         "contents": contents,
         "generationConfig": {
             "temperature": 0.55,
-            "maxOutputTokens": 750,
+            "maxOutputTokens": 1050,
             "responseMimeType": "application/json",
         },
     }
-    async with httpx.AsyncClient(timeout=35.0) as client:
+    async with httpx.AsyncClient(timeout=40.0) as client:
         res = await client.post(url, params={"key": settings.gemini_api_key}, json=payload)
         res.raise_for_status()
         body = res.json()
@@ -138,6 +192,7 @@ async def call_gemini(
             suggestions=[str(s).strip()[:80] for s in (parsed.get("suggestions") or [])[:3] if str(s).strip()],
             provider="gemini",
             model=settings.gemini_model,
+            diagram=_normalize_diagram(parsed.get("diagram")),
         )
     return AIOutput(
         reply=raw,
@@ -160,7 +215,7 @@ async def call_openai(
     for msg in history[-12:]:
         messages.append({"role": "user" if msg.role == "student" else "assistant", "content": msg.text})
     messages.append({"role": "user", "content": user_text})
-    async with httpx.AsyncClient(timeout=25.0) as client:
+    async with httpx.AsyncClient(timeout=30.0) as client:
         res = await client.post(
             "https://api.openai.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {settings.openai_api_key}", "Content-Type": "application/json"},
@@ -168,7 +223,7 @@ async def call_openai(
                 "model": settings.openai_model,
                 "messages": messages,
                 "temperature": 0.55,
-                "max_tokens": 700,
+                "max_tokens": 950,
                 "response_format": {"type": "json_object"},
             },
         )
@@ -187,6 +242,7 @@ async def call_openai(
             suggestions=[str(s).strip()[:80] for s in (parsed.get("suggestions") or [])[:3] if str(s).strip()],
             provider="openai",
             model=settings.openai_model,
+            diagram=_normalize_diagram(parsed.get("diagram")),
         )
     return AIOutput(
         reply=raw,
@@ -209,7 +265,7 @@ async def call_groq(
     for msg in history[-12:]:
         messages.append({"role": "user" if msg.role == "student" else "assistant", "content": msg.text})
     messages.append({"role": "user", "content": user_text})
-    async with httpx.AsyncClient(timeout=25.0) as client:
+    async with httpx.AsyncClient(timeout=30.0) as client:
         res = await client.post(
             "https://api.groq.com/openai/v1/chat/completions",
             headers={"Authorization": f"Bearer {settings.groq_api_key}", "Content-Type": "application/json"},
@@ -217,7 +273,7 @@ async def call_groq(
                 "model": settings.groq_model,
                 "messages": messages,
                 "temperature": 0.55,
-                "max_tokens": 700,
+                "max_tokens": 950,
                 "response_format": {"type": "json_object"},
             },
         )
@@ -236,6 +292,7 @@ async def call_groq(
             suggestions=[str(s).strip()[:80] for s in (parsed.get("suggestions") or [])[:3] if str(s).strip()],
             provider="groq",
             model=settings.groq_model,
+            diagram=_normalize_diagram(parsed.get("diagram")),
         )
     return AIOutput(
         reply=raw,
@@ -723,6 +780,7 @@ def local_socratic_fallback(
                     suggestions=step["suggestions"],
                     provider="local_fallback",
                     model="socratic-pedagogy-v1",
+                    diagram=_build_fallback_diagram(curr, topic, subject),
                 )
             if mode == "hint":
                 return AIOutput(
@@ -760,6 +818,7 @@ def local_socratic_fallback(
                 suggestions=step["suggestions"],
                 provider="local_fallback",
                 model="socratic-pedagogy-v1",
+                diagram=_build_fallback_diagram(curr, topic, subject) if next_h >= 3 else None,
             )
 
         if action == "explain":
@@ -771,6 +830,7 @@ def local_socratic_fallback(
                 suggestions=["Got it, check me!", "Give another example"],
                 provider="local_fallback",
                 model="socratic-pedagogy-v1",
+                diagram=_build_fallback_diagram(curr, topic, subject),
             )
 
         if action == "check_understanding":
@@ -933,6 +993,7 @@ def local_socratic_fallback(
             suggestions=["I'd explain it as...", "Ask me a practice question"],
             provider="local_fallback",
             model="socratic-pedagogy-v1",
+            diagram=_build_fallback_diagram(None, clean_topic, subject),
         )
 
     if action == "check_understanding":
@@ -996,15 +1057,35 @@ async def generate_socratic_turn(
     is_start: bool = False,
     media: MediaAttachment | None = None,
 ) -> AIOutput:
+    effective_media: MediaAttachment | None = media
+    effective_user_text = user_text
+    extracted_doc_text = ""
+
+    if media is not None and media.kind == "document":
+        if is_native_pdf(media):
+            # Gemini accepts application/pdf directly via inlineData
+            effective_media = media
+        else:
+            extracted_doc_text = extract_document_text(media)
+            if extracted_doc_text:
+                doc_label = media.filename or "document"
+                effective_user_text = (
+                    f"UPLOADED FILE ({doc_label}):\n"
+                    f"\"\"\"\n{extracted_doc_text}\n\"\"\"\n\n"
+                    f"STUDENT REQUEST:\n{user_text}"
+                )
+                effective_media = None
+
     primary = settings.active_provider
     chain: list[str] = []
     if primary != "local_fallback":
-        chain.append(primary)
+        if not (effective_media is not None and primary != "gemini"):
+            chain.append(primary)
         for alt in ("gemini", "groq", "openai"):
-            if alt == primary:
+            if alt in chain:
                 continue
-            if media is not None and alt != "gemini":
-                # Only Gemini natively handles inline image/audio attachments in this pipeline
+            if effective_media is not None and alt != "gemini":
+                # Only Gemini natively handles inline image/audio/PDF attachments
                 continue
             if alt == "gemini" and settings.gemini_configured:
                 chain.append(alt)
@@ -1016,15 +1097,46 @@ async def generate_socratic_turn(
     for candidate in chain:
         try:
             if candidate == "gemini":
-                return await call_gemini(settings, system_prompt, history, user_text, media=media)
+                return await call_gemini(settings, system_prompt, history, effective_user_text, media=effective_media)
             if candidate == "groq":
-                return await call_groq(settings, system_prompt, history, user_text)
+                return await call_groq(settings, system_prompt, history, effective_user_text)
             if candidate == "openai":
-                return await call_openai(settings, system_prompt, history, user_text)
+                return await call_openai(settings, system_prompt, history, effective_user_text)
         except Exception:
             continue
 
     if media is not None:
+        if media.kind == "document":
+            doc_label = media.filename or media.mime_type
+            if extracted_doc_text:
+                preview = " ".join(extracted_doc_text.split())[:220]
+                return AIOutput(
+                    reply=(
+                        f"I read your uploaded file **{doc_label}**! Here's a quick preview:\n\n"
+                        f"> {preview}{'...' if len(extracted_doc_text) > 220 else ''}\n\n"
+                        "Live AI analysis is temporarily unavailable right now, so tell me which exact line or question you want to explore first!"
+                    ),
+                    evaluation="neutral",
+                    concept_tag=f"File: {doc_label[:40]}",
+                    weak_concept=None,
+                    suggestions=["Summarize key points", "Quiz me on this file", "Explain step by step"],
+                    provider="local_fallback",
+                    model="socratic-pedagogy-v1",
+                    diagram=_build_fallback_diagram(None, doc_label.rsplit(".", 1)[0][:60], subject),
+                )
+            return AIOutput(
+                reply=(
+                    f"I received your document **{doc_label}**! "
+                    "Live Gemini PDF/Document analysis is temporarily unavailable right now — tell me the main topic or paste a snippet so I can guide you step by step."
+                ),
+                evaluation="neutral",
+                concept_tag="Document Doubt",
+                weak_concept=None,
+                suggestions=["Summarize the main topic", "Ask 5-mark questions", "Give me a hint"],
+                provider="local_fallback",
+                model="socratic-pedagogy-v1",
+                diagram=_build_fallback_diagram(None, doc_label.rsplit(".", 1)[0][:60], subject),
+            )
         return AIOutput(
             reply=(
                 f"I received your {media.kind} attachment ({media.filename or media.mime_type})! "

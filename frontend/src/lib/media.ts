@@ -101,6 +101,60 @@ export async function prepareAudioBlob(blob: Blob, seconds: number): Promise<Pre
   };
 }
 
+export const DOCUMENT_ACCEPT =
+  ".pdf,.docx,.pptx,.txt,.md,.csv,.json,.py,.c,.cpp,.h,.java,.js,.jsx,.ts,.tsx,.html,.css,.sql,.xml,.yaml,.yml";
+
+const DOC_MIME_BY_EXT: Record<string, string> = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  txt: "text/plain",
+  md: "text/markdown",
+  csv: "text/csv",
+  json: "application/json",
+  py: "text/x-python",
+  c: "text/x-c",
+  cpp: "text/x-c++",
+  h: "text/x-c",
+  java: "text/x-java-source",
+  js: "application/javascript",
+  jsx: "text/javascript",
+  ts: "text/typescript",
+  tsx: "text/typescript",
+  html: "text/html",
+  css: "text/css",
+  sql: "text/plain",
+  xml: "application/xml",
+  yaml: "text/yaml",
+  yml: "text/yaml",
+};
+
+export async function prepareDocumentFile(file: File): Promise<PreparedMedia> {
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  const allowed = ext in DOC_MIME_BY_EXT || file.type === "application/pdf" || file.type.startsWith("text/");
+  if (!allowed) {
+    throw new Error("Supported files: PDF, DOCX, PPTX, TXT, MD, CSV, JSON, and code files (.py, .c, .java, .js, etc.).");
+  }
+  if (file.size > 4.5 * 1024 * 1024) {
+    throw new Error("File is too large. Please upload a document under 4.5 MB.");
+  }
+  const base64 = await blobToBase64(file);
+  const mime =
+    DOC_MIME_BY_EXT[ext] ||
+    (file.type && file.type.length >= 3 ? file.type : "application/octet-stream");
+  const sizeKb = Math.max(1, Math.round(file.size / 1024));
+  const sizeLabel = sizeKb >= 1024 ? `${(sizeKb / 1024).toFixed(1)} MB` : `${sizeKb} KB`;
+  return {
+    attachment: {
+      kind: "document",
+      mime_type: mime,
+      data_base64: base64,
+      filename: file.name || `document.${ext || "txt"}`,
+    },
+    label: `${file.name || "Document"} (${sizeLabel})`,
+  };
+}
+
 export function cleanTextForSpeech(text: string): string {
   return text
     .replace(/\*\*([^*]+)\*\*/g, "$1")

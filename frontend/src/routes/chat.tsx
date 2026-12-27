@@ -7,9 +7,11 @@ import {
   Copy,
   FileAudio,
   FileDown,
+  FileText,
   Flame,
   Lightbulb,
   Mic,
+  Paperclip,
   Send,
   Sparkles,
   Square,
@@ -23,6 +25,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { AppShell } from "@/components/AppShell";
 import { Assistant } from "@/components/Assistant";
+import { ConceptDiagram } from "@/components/ConceptDiagram";
 import { RichText } from "@/components/RichText";
 import { useAuth } from "@/integrations/auth/supabase-auth";
 import {
@@ -35,7 +38,16 @@ import {
   type TutorAction,
   type TutorResponse,
 } from "@/lib/api";
-import { prepareAudioBlob, prepareAudioFile, prepareImageFile, speakText, stopSpeaking, type PreparedMedia } from "@/lib/media";
+import {
+  DOCUMENT_ACCEPT,
+  prepareAudioBlob,
+  prepareAudioFile,
+  prepareDocumentFile,
+  prepareImageFile,
+  speakText,
+  stopSpeaking,
+  type PreparedMedia,
+} from "@/lib/media";
 import { MODES } from "@/lib/options";
 import { exportStudyNotesPdf } from "@/lib/pdf";
 import { consumePendingMedia } from "@/lib/pending-media";
@@ -141,6 +153,7 @@ function Chat() {
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const activeId = useRef("");
   const bottom = useRef<HTMLDivElement>(null);
@@ -244,7 +257,13 @@ function Chat() {
     const newId = crypto.randomUUID();
     activeId.current = newId;
     const st = getState();
-    const startQuestion = q || (initialMedia?.attachment.kind === "image" ? "Analyze my photo doubt" : "Listen to my voice doubt");
+    const startQuestion =
+      q ||
+      (initialMedia?.attachment.kind === "image"
+        ? "Analyze my photo doubt"
+        : initialMedia?.attachment.kind === "document"
+          ? `Read and explain my uploaded file (${initialMedia.attachment.filename || "document"})`
+          : "Listen to my voice doubt");
     const firstMsg: ApiTutorMessage = {
       role: "student",
       text: startQuestion,
@@ -260,9 +279,11 @@ function Chat() {
     setStatus(
       initialMedia?.attachment.kind === "image"
         ? "Analyzing your photo…"
-        : initialMedia?.attachment.kind === "audio"
-          ? "Listening to your voice…"
-          : "Thinking like a tutor…",
+        : initialMedia?.attachment.kind === "document"
+          ? "Reading your document…"
+          : initialMedia?.attachment.kind === "audio"
+            ? "Listening to your voice…"
+            : "Thinking like a tutor…",
     );
     setErrorMsg("");
 
@@ -283,6 +304,7 @@ function Chat() {
           kind: res.kind,
           hintLevel: res.hint_level,
           ...(res.summary ? { summary: res.summary } : {}),
+          ...(res.diagram ? { diagram: res.diagram } : {}),
         };
         const nextMsgs: ApiTutorMessage[] = [firstMsg, aiMsg];
         setTutor(nextState);
@@ -334,6 +356,16 @@ function Chat() {
       setMedia(await prepareAudioFile(file));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not load audio.");
+    }
+  };
+
+  const onPickDocument = async (file?: File | null) => {
+    if (!file) return;
+    setErrorMsg("");
+    try {
+      setMedia(await prepareDocumentFile(file));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not load document.");
     }
   };
 
@@ -409,7 +441,12 @@ function Chat() {
           ? "Please explain this simply."
           : action === "check_understanding"
             ? "Check my understanding!"
-            : text || (activeMedia?.attachment.kind === "image" ? "Here is my photo doubt." : "Here is my voice message.");
+            : text ||
+              (activeMedia?.attachment.kind === "image"
+                ? "Here is my photo doubt."
+                : activeMedia?.attachment.kind === "document"
+                  ? `Read and explain my file (${activeMedia.attachment.filename || "document"}).`
+                  : "Here is my voice message.");
 
     // First message inside a draft Free Chat launches a live Gemini session (0 credits for text!)
     if (!tutor && mode === "free") {
@@ -434,9 +471,11 @@ function Chat() {
       setStatus(
         activeMedia?.attachment.kind === "image"
           ? "Checking your photo…"
-          : activeMedia?.attachment.kind === "audio"
-            ? "Listening to your voice…"
-            : "Typing…",
+          : activeMedia?.attachment.kind === "document"
+            ? "Reading your document…"
+            : activeMedia?.attachment.kind === "audio"
+              ? "Listening to your voice…"
+              : "Typing…",
       );
       const st = getState();
       void startTutor({
@@ -454,6 +493,7 @@ function Chat() {
             role: "ai",
             text: res.reply,
             kind: "chat",
+            ...(res.diagram ? { diagram: res.diagram } : {}),
           };
           const finalMsgs: ApiTutorMessage[] = [...nextThread, aiMsg];
           setTutor(nextState);
@@ -519,17 +559,19 @@ function Chat() {
     setStatus(
       activeMedia?.attachment.kind === "image"
         ? "Analyzing your photo…"
-        : activeMedia?.attachment.kind === "audio"
-          ? "Listening to your voice…"
-          : action === "hint"
-            ? "Preparing progressive hint…"
-            : action === "explain"
-              ? "Simplifying with an analogy…"
-              : action === "check_understanding"
-                ? "Running understanding analysis…"
-                : action === "end"
-                  ? "Building mastery summary…"
-                  : "Analysing your thinking…",
+        : activeMedia?.attachment.kind === "document"
+          ? "Reading your document…"
+          : activeMedia?.attachment.kind === "audio"
+            ? "Listening to your voice…"
+            : action === "hint"
+              ? "Preparing progressive hint…"
+              : action === "explain"
+                ? "Simplifying with a visual guide…"
+                : action === "check_understanding"
+                  ? "Running understanding analysis…"
+                  : action === "end"
+                    ? "Building mastery summary & diagram…"
+                    : "Analysing your thinking…",
     );
 
     const st = getState();
@@ -563,6 +605,7 @@ function Chat() {
           kind: res.kind,
           hintLevel: res.hint_level,
           ...(res.summary ? { summary: res.summary } : {}),
+          ...(res.diagram ? { diagram: res.diagram } : {}),
         };
         const finalMsgs: ApiTutorMessage[] = [...updatedMsgs, aiMsg];
         setTutor(nextState);
@@ -627,9 +670,11 @@ function Chat() {
   const handleExportPdf = async () => {
     if (pdfBusy || msgs.length === 0) return;
     setPdfBusy(true);
-    const toastId = toast.loading("Creating Study Notes PDF…");
+    const toastId = toast.loading("Creating colourful Visual Study Notes PDF…");
     try {
       const latestSummary = [...msgs].reverse().find((m) => m.summary)?.summary;
+      const latestDiagram =
+        latestSummary?.diagram ?? [...msgs].reverse().find((m) => m.diagram)?.diagram ?? undefined;
       const studentName =
         (typeof user?.user_metadata?.display_name === "string" && user.user_metadata.display_name.trim()) ||
         user?.displayName ||
@@ -641,9 +686,10 @@ function Chat() {
         studentName,
         messages: msgs,
         summary: latestSummary,
+        diagram: latestDiagram,
         score: tutor?.understandingScore,
       });
-      toast.success(`PDF ready: ${fileName}`, { id: toastId });
+      toast.success(`Visual PDF ready: ${fileName}`, { id: toastId });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not export PDF.", { id: toastId });
     } finally {
@@ -736,12 +782,14 @@ function Chat() {
                   </div>
                 )}
 
-                {/* Pending Image / Voice Attachment Preview */}
+                {/* Pending Image / Document / Voice Attachment Preview */}
                 {media && (
                   <div className="tech-card mb-2 flex items-center justify-between gap-2 rounded-xl px-2.5 py-1.5">
                     <div className="flex min-w-0 items-center gap-2">
                       {media.previewUrl ? (
                         <img src={media.previewUrl} alt="Attachment preview" className="size-8 rounded-lg object-cover" />
+                      ) : media.attachment.kind === "document" ? (
+                        <FileText className="size-4 shrink-0 text-amber-300" />
                       ) : (
                         <FileAudio className="size-4 shrink-0 text-cyan" />
                       )}
@@ -822,6 +870,16 @@ function Chat() {
                   }}
                 />
                 <input
+                  ref={docInputRef}
+                  type="file"
+                  accept={DOCUMENT_ACCEPT}
+                  className="hidden"
+                  onChange={(e) => {
+                    void onPickDocument(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+                <input
                   ref={audioInputRef}
                   type="file"
                   accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm"
@@ -850,11 +908,21 @@ function Chat() {
                       sendAction("answer");
                     }
                   }}
-                  placeholder={isFree ? "Say anything, tease, or chat freely…" : "Ask or reply… (expands line by line)"}
+                  placeholder={isFree ? "Say anything, tease, or chat freely…" : "Ask about text, photo, PDF/DOCX/code…"}
                   className="max-h-[132px] min-h-[26px] w-full resize-none overflow-y-auto bg-transparent px-1 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground outline-hidden"
                 />
                 <div className="mt-2 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => docInputRef.current?.click()}
+                      aria-label="Upload PDF, DOCX, PPTX, TXT or code file"
+                      title="Upload PDF, DOCX, PPTX, TXT or code"
+                      className="tech-card grid size-8.5 place-items-center rounded-full text-amber-300 transition hover:border-amber-300/70 disabled:opacity-50"
+                    >
+                      <Paperclip className="size-4" />
+                    </button>
                     <button
                       type="button"
                       disabled={busy}
@@ -885,7 +953,7 @@ function Chat() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      {media ? "1⚡ Media" : "∞ Free"}
+                      {media ? "1⚡ File" : "∞ Free"}
                     </span>
                     <button
                       aria-label="Send"
@@ -1008,6 +1076,12 @@ function Bubble({
             {m.mediaLabel || "Voice message"}
           </div>
         )}
+        {m.mediaKind === "document" && (
+          <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium">
+            <FileText className="size-3.5 text-amber-200" />
+            {m.mediaLabel || "Document attached"}
+          </div>
+        )}
         {m.mediaKind === "image" && !m.mediaPreview && (
           <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium">
             <Camera className="size-3.5" />
@@ -1028,6 +1102,7 @@ function Bubble({
           : m.kind === "summary"
             ? "🎯 Mastery Summary"
             : null;
+  const activeDiagram = m.diagram ?? m.summary?.diagram ?? null;
 
   return (
     <div className="flex items-start gap-2 animate-in fade-in slide-in-from-left-2 duration-300">
@@ -1037,6 +1112,8 @@ function Bubble({
       <div className="holo-card w-fit max-w-[87%] rounded-2xl rounded-tl-sm px-4 py-3 text-sm leading-relaxed">
         {tag && <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-cyan">{tag}</p>}
         <RichText text={m.text} />
+
+        {activeDiagram && !m.summary && <ConceptDiagram diagram={activeDiagram} />}
 
         {m.summary && (
           <div className="animate-pop-in mt-3 space-y-2.5 rounded-2xl border border-sky/40 bg-[#040c20]/90 p-3.5 text-xs shadow-[0_0_24px_rgba(34,211,238,0.18)]">
@@ -1052,6 +1129,7 @@ function Bubble({
                 {m.summary.score}% · {m.summary.mastery_label}
               </span>
             </div>
+            {activeDiagram && <ConceptDiagram diagram={activeDiagram} />}
             <p className="text-muted-foreground">
               <b className="text-foreground">Core concept:</b> {m.summary.concept}
             </p>
@@ -1097,7 +1175,7 @@ function Bubble({
             className="glow flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-primary to-sky py-2.5 text-xs font-bold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
           >
             <FileDown className="size-4" />
-            {pdfBusy ? "Generating PDF…" : "Download / Share Study Notes PDF"}
+            {pdfBusy ? "Generating Visual PDF…" : "Download / Share Visual Study PDF"}
           </button>
         </div>
       )}

@@ -15,7 +15,7 @@ Evaluation = Literal["correct", "partial", "incorrect", "unclear", "neutral"]
 class HealthResponse(BaseModel):
     status: str = "ok"
     app: str = "Socratic AI Backend"
-    version: str = "2.1.0"
+    version: str = "2.5.0"
     active_provider: str
     gemini_configured: bool
     groq_configured: bool = False
@@ -40,11 +40,11 @@ class CreditsResponse(BaseModel):
 
 
 class MediaAttachment(BaseModel):
-    kind: Literal["image", "audio"]
-    mime_type: str = Field(min_length=3, max_length=120)
+    kind: Literal["image", "audio", "document"]
+    mime_type: str = Field(min_length=3, max_length=160)
     # Base64 string without data: URL prefix (~5 MB max raw file size)
     data_base64: str = Field(min_length=8, max_length=7_000_000)
-    filename: Optional[str] = Field(default=None, max_length=160)
+    filename: Optional[str] = Field(default=None, max_length=180)
 
 
 class RegisterRequest(BaseModel):
@@ -80,6 +80,17 @@ class ChatMessageIn(BaseModel):
     kind: Optional[MsgKind] = None
 
 
+class DiagramNode(BaseModel):
+    label: str = Field(min_length=1, max_length=80)
+    detail: str = Field(default="", max_length=140)
+
+
+class ConceptDiagramData(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    style: Literal["flow", "cycle", "cards"] = "flow"
+    nodes: list[DiagramNode] = Field(default_factory=list)
+
+
 class TutorSummary(BaseModel):
     topic: str
     subject: str
@@ -90,6 +101,7 @@ class TutorSummary(BaseModel):
     practice: str
     mastery_label: str = "Developing"
     score: int = 0
+    diagram: Optional[ConceptDiagramData] = None
 
 
 class TutorStartRequest(BaseModel):
@@ -140,6 +152,7 @@ class TutorResponse(BaseModel):
     weak_concepts: list[str] = Field(default_factory=list)
     suggestions: list[str] = Field(default_factory=list)
     summary: Optional[TutorSummary] = None
+    diagram: Optional[ConceptDiagramData] = None
     provider: str
     model: str
     done: bool = False

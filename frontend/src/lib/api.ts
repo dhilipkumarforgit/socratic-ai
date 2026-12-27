@@ -9,10 +9,21 @@ export type TutorAction = "answer" | "hint" | "explain" | "check_understanding" 
 export type MsgKind = "question" | "hint" | "explain" | "feedback" | "check" | "summary" | "chat";
 
 export interface MediaAttachment {
-  kind: "image" | "audio";
+  kind: "image" | "audio" | "document";
   mime_type: string;
   data_base64: string;
   filename?: string | undefined;
+}
+
+export interface DiagramNode {
+  label: string;
+  detail?: string;
+}
+
+export interface ConceptDiagramData {
+  title: string;
+  style: "flow" | "cycle" | "cards";
+  nodes: DiagramNode[];
 }
 
 export interface TutorSummary {
@@ -25,6 +36,7 @@ export interface TutorSummary {
   practice: string;
   mastery_label: string;
   score: number;
+  diagram?: ConceptDiagramData | null;
 }
 
 export interface ApiTutorMessage {
@@ -33,7 +45,8 @@ export interface ApiTutorMessage {
   kind?: MsgKind;
   hintLevel?: number;
   summary?: TutorSummary;
-  mediaKind?: "image" | "audio";
+  diagram?: ConceptDiagramData | null;
+  mediaKind?: "image" | "audio" | "document";
   mediaPreview?: string;
   mediaLabel?: string;
 }
@@ -55,6 +68,7 @@ export interface TutorResponse {
   weak_concepts: string[];
   suggestions: string[];
   summary?: TutorSummary | null;
+  diagram?: ConceptDiagramData | null;
   provider: string;
   model: string;
   done: boolean;

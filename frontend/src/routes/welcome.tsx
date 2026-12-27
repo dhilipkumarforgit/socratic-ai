@@ -50,7 +50,7 @@ function Welcome() {
         <span className="text-[10px] font-semibold uppercase tracking-[0.26em] text-sky/90">3D Neural Core · Live</span>
         <span className="holo-card inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold text-cyan">
           <Sparkles className="size-3" />
-          v2.4
+          v2.5
         </span>
       </div>
 

@@ -369,3 +369,100 @@ def test_creator_memory_and_free_chat_mode():
     assert "Dhilip Kumar" in r_en.json()["reply"]
     assert "average college student" in r_en.json()["reply"].lower()
 
+
+def test_document_upload_and_diagram_generation():
+    import base64
+    import io
+    import zipfile
+
+    # 1. Plain text document upload extracts text, costs 1 credit, and returns diagram
+    txt_b64 = base64.b64encode(
+        b"Ohm's Law states that voltage V equals current I multiplied by resistance R (V = I * R)."
+    ).decode("ascii")
+    r_txt = client.post(
+        "/api/tutor/start",
+        json={
+            "question": "",
+            "mode": "learn",
+            "level": "beginner",
+            "language": "en",
+            "media": {
+                "kind": "document",
+                "mime_type": "text/plain",
+                "data_base64": txt_b64,
+                "filename": "ohms_law_notes.txt",
+            },
+        },
+    )
+    assert r_txt.status_code == 200
+    dt = r_txt.json()
+    assert dt["credit_cost"] == 1
+    assert dt["subject"] == "Document Doubt"
+    assert "ohms_law_notes.txt" in dt["reply"]
+    assert "voltage" in dt["reply"].lower()
+    assert dt["diagram"] is not None
+    assert len(dt["diagram"]["nodes"]) >= 2
+
+    # 2. PDF upload costs 1 credit and returns diagram
+    pdf_b64 = base64.b64encode(b"%PDF-1.4\n%fake-pdf-content\n").decode("ascii")
+    r_pdf = client.post(
+        "/api/tutor/start",
+        json={
+            "question": "Summarize this chapter",
+            "mode": "explain",
+            "level": "beginner",
+            "language": "tanglish",
+            "media": {
+                "kind": "document",
+                "mime_type": "application/pdf",
+                "data_base64": pdf_b64,
+                "filename": "unit1_physics.pdf",
+            },
+        },
+    )
+    assert r_pdf.status_code == 200
+    dp = r_pdf.json()
+    assert dp["credit_cost"] == 1
+    assert dp["diagram"] is not None
+    assert "unit1_physics.pdf" in dp["reply"]
+
+    # 3. DOCX extraction helper parses word/document.xml cleanly
+    from app.document_utils import extract_document_text
+    from app.schemas import MediaAttachment
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(
+            "word/document.xml",
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            "<w:body><w:p><w:r><w:t>Hello from DOCX notes!</w:t></w:r></w:p></w:body></w:document>",
+        )
+    docx_b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    att = MediaAttachment(
+        kind="document",
+        mime_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        data_base64=docx_b64,
+        filename="chapter1.docx",
+    )
+    assert "Hello from DOCX notes!" in extract_document_text(att)
+
+    # 4. End session returns summary diagram
+    end = client.post(
+        "/api/tutor/message",
+        json={
+            "question": "What is photosynthesis?",
+            "topic": "Photosynthesis",
+            "subject": "Biology",
+            "mode": "learn",
+            "level": "beginner",
+            "language": "en",
+            "action": "end",
+            "understanding_score": 88,
+            "concepts_covered": ["Energy Source", "Raw Materials"],
+        },
+    )
+    assert end.status_code == 200
+    ed = end.json()
+    assert ed["summary"]["diagram"] is not None
+    assert ed["diagram"] is not None
+    assert ed["summary"]["diagram"]["style"] == "cycle"

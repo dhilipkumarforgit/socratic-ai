@@ -18,6 +18,49 @@ def _mastery_label(score: int) -> str:
     return "Needs Revision"
 
 
+def _build_summary_diagram(
+    *,
+    topic: str,
+    subject: str,
+    points: list[str],
+    understood: list[str],
+    weak_areas: list[str],
+    curr: dict | None,
+) -> dict:
+    clean_topic = (topic or "Study Summary")[:72]
+    if curr and curr.get("steps"):
+        style = "cycle" if "photosynthesis" in clean_topic.lower() else "flow"
+        nodes = [
+            {
+                "label": str(s.get("tag") or f"Step {idx}")[:80],
+                "detail": str(s.get("explain") or "").replace("**", "")[:135],
+            }
+            for idx, s in enumerate(curr["steps"][:4], start=1)
+        ]
+        if len(nodes) >= 2:
+            return {"title": f"{clean_topic} Map", "style": style, "nodes": nodes}
+
+    nodes: list[dict[str, str]] = []
+    for pt in points[:4]:
+        if ":" in pt:
+            lbl, det = pt.split(":", 1)
+            nodes.append({"label": lbl.strip()[:60], "detail": det.strip()[:135]})
+        else:
+            nodes.append({"label": pt.strip()[:52], "detail": ""})
+    if len(nodes) < 2:
+        for item in understood[:2]:
+            nodes.append({"label": f"Mastered: {item[:40]}", "detail": f"Core takeaway in {subject}"})
+        for item in weak_areas[:2]:
+            nodes.append({"label": f"Revise: {item[:40]}", "detail": "Practice this step next"})
+    if len(nodes) < 2:
+        nodes = [
+            {"label": "Core Concept", "detail": f"Main idea behind {clean_topic}"},
+            {"label": "Key Insight", "detail": "Connect cause, effect, and example"},
+            {"label": "Next Practice", "detail": "Teach it aloud in 3 sentences"},
+        ]
+    return {"title": f"{clean_topic} — Visual Notes", "style": "cards" if len(nodes) >= 4 else "flow", "nodes": nodes[:6]}
+
+
 async def start_tutor_session(
     settings: Settings,
     req: TutorStartRequest,
@@ -26,25 +69,37 @@ async def start_tutor_session(
     credits_remaining: int | None = None,
 ) -> TutorResponse:
     session_id = req.session_id or str(uuid.uuid4())
+    doc_name = (req.media.filename or "Document") if req.media else "Document"
     effective_question = req.question.strip() or (
         "Please analyze my uploaded image and guide me step by step."
         if (req.media and req.media.kind == "image")
-        else ("Please listen to my voice message and guide me step by step." if req.media else "Core Concept")
+        else (
+            f"Please read my uploaded file ({doc_name}), summarize the key concepts clearly, and help me learn step by step."
+            if (req.media and req.media.kind == "document")
+            else ("Please listen to my voice message and guide me step by step." if req.media else "Core Concept")
+        )
     )
     curr = None if (req.media or req.mode == "free") else _find_curriculum(effective_question, "")
     subject = "Free Chat" if req.mode == "free" else (
         curr["subject"] if curr else (
             "Visual Doubt" if (req.media and req.media.kind == "image" and not req.question.strip())
-            else ("Voice Doubt" if (req.media and req.media.kind == "audio" and not req.question.strip())
-                  else detect_subject(effective_question))
+            else (
+                "Document Doubt" if (req.media and req.media.kind == "document" and not req.question.strip())
+                else ("Voice Doubt" if (req.media and req.media.kind == "audio" and not req.question.strip())
+                      else detect_subject(effective_question))
+            )
         )
     )
     topic = "Casual Chat" if req.mode == "free" else (
         curr["topic"] if curr else (
             (req.media.filename or "Image Doubt").rsplit(".", 1)[0][:60]
             if (req.media and req.media.kind == "image" and not req.question.strip())
-            else ("Voice Question" if (req.media and req.media.kind == "audio" and not req.question.strip())
-                  else extract_topic(effective_question))
+            else (
+                (req.media.filename or "Document Notes").rsplit(".", 1)[0][:60]
+                if (req.media and req.media.kind == "document" and not req.question.strip())
+                else ("Voice Question" if (req.media and req.media.kind == "audio" and not req.question.strip())
+                      else extract_topic(effective_question))
+            )
         )
     )
     system_prompt = build_socratic_system_prompt(
@@ -94,6 +149,7 @@ async def start_tutor_session(
         concepts_covered=covered,
         weak_concepts=[],
         suggestions=out.suggestions,
+        diagram=out.diagram,
         provider=out.provider,
         model=out.model,
         done=False,
@@ -137,10 +193,19 @@ async def handle_tutor_message(
         understood = [c for c in dict.fromkeys(covered) if c not in weak][:4]
         if not understood:
             understood = [f"Started exploring {topic}"]
+        weak_unique = list(dict.fromkeys(weak))[:5]
         practice = (
             curr["practice"]
             if curr
             else f"Try explaining {topic} to a friend in 3 simple sentences without looking at notes."
+        )
+        summary_diagram = _build_summary_diagram(
+            topic=topic,
+            subject=subject,
+            points=points,
+            understood=understood,
+            weak_areas=weak_unique,
+            curr=curr,
         )
         summary = TutorSummary(
             topic=topic,
@@ -148,10 +213,11 @@ async def handle_tutor_message(
             concept=concept_text,
             points=points,
             understood=understood,
-            weak_areas=list(dict.fromkeys(weak))[:5],
+            weak_areas=weak_unique,
             practice=practice,
             mastery_label=_mastery_label(score),
             score=score,
+            diagram=summary_diagram,
         )
         reply_map = {
             "en": "Brilliant effort! Here is your Socratic learning summary.",
@@ -179,6 +245,7 @@ async def handle_tutor_message(
             weak_concepts=list(dict.fromkeys(weak)),
             suggestions=[],
             summary=summary,
+            diagram=summary_diagram,
             provider=settings.active_provider,
             model=settings.gemini_model if settings.active_provider == "gemini" else (
                 settings.groq_model if settings.active_provider == "groq" else (
@@ -191,15 +258,20 @@ async def handle_tutor_message(
             analysis_credits_limit=settings.analysis_credits_per_day,
         )
 
+    doc_name = (req.media.filename or "Document") if req.media else "Document"
     prompt_text = req.user_message.strip() or (
         "Please analyze my uploaded image and guide me step by step."
         if (req.media and req.media.kind == "image")
-        else ("Please listen to my voice message and guide me step by step." if req.media else {
-            "hint": "Please give me the next progressive hint.",
-            "explain": "Please explain this step simply with an example.",
-            "check_understanding": "Ask me one understanding check question.",
-            "answer": req.question,
-        }[req.action])
+        else (
+            f"Please read my uploaded file ({doc_name}), answer clearly, and include a helpful diagram if useful."
+            if (req.media and req.media.kind == "document")
+            else ("Please listen to my voice message and guide me step by step." if req.media else {
+                "hint": "Please give me the next progressive hint.",
+                "explain": "Please explain this step simply with an example.",
+                "check_understanding": "Ask me one understanding check question.",
+                "answer": req.question,
+            }[req.action])
+        )
     )
 
     system_prompt = build_socratic_system_prompt(
@@ -292,6 +364,7 @@ async def handle_tutor_message(
         concepts_covered=list(dict.fromkeys(covered)),
         weak_concepts=list(dict.fromkeys(weak)),
         suggestions=out.suggestions,
+        diagram=out.diagram,
         provider=out.provider,
         model=out.model,
         done=False,

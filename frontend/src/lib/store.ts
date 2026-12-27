@@ -303,6 +303,7 @@ export function saveSession(
     ...(m.kind ? { kind: m.kind } : {}),
     ...(m.hintLevel !== undefined ? { hintLevel: m.hintLevel } : {}),
     ...(m.summary ? { summary: m.summary } : {}),
+    ...(m.diagram ? { diagram: m.diagram } : {}),
     ...(m.mediaKind ? { mediaKind: m.mediaKind } : {}),
     ...(m.mediaLabel ? { mediaLabel: m.mediaLabel } : {}),
   }));
